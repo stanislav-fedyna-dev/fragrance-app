@@ -1,13 +1,14 @@
 /**
- * Catalog tRPC router — admin CRUD for master fragrances.
- * Story 2.1, AC #5.
+ * Catalog tRPC router — admin CRUD + public browse.
+ * Story 2.1 AC #5, Story 2.2 AC #1, #6, #7.
  */
 import { TRPCError } from "@trpc/server";
-import { eq, sql, and, or, count } from "drizzle-orm";
+import { eq, sql, or, count } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   createTRPCRouter,
+  publicProcedure,
   adminProcedure,
   sellerProcedure,
 } from "~/server/api/trpc";
@@ -20,10 +21,52 @@ import {
   createFragranceSchema,
   updateFragranceSchema,
   listFragrancesSchema,
+  browseCatalogSchema,
 } from "~/lib/validators/catalog";
 import { generateFragranceSlug } from "~/lib/slug";
+import type { CatalogItem } from "~/types/catalog";
 
 export const catalogRouter = createTRPCRouter({
+  /** Public catalog browse query. Story 2.2, AC #1, #6, #7 */
+  browse: publicProcedure.input(browseCatalogSchema).query(async ({ ctx, input }) => {
+    const { page, perPage } = input;
+    const offset = (page - 1) * perPage;
+
+    const [items, [totalRow]] = await Promise.all([
+      ctx.db
+        .select()
+        .from(masterFragrances)
+        .orderBy(masterFragrances.brand, masterFragrances.name)
+        .limit(perPage)
+        .offset(offset),
+      ctx.db.select({ count: count() }).from(masterFragrances),
+    ]);
+
+    const totalCount = totalRow?.count ?? 0;
+
+    const catalogItems: CatalogItem[] = items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      brand: item.brand,
+      slug: item.slug,
+      concentration: item.concentration,
+      gender: item.gender,
+      imageUrl: item.imageUrl,
+      year: item.year,
+      // MVP cold start: no seller_listings table yet
+      lowestPrice: null,
+      sellerCount: 0,
+      hasListings: false,
+    }));
+
+    return {
+      items: catalogItems,
+      totalCount,
+      totalPages: Math.ceil(totalCount / perPage),
+      currentPage: page,
+    };
+  }),
+
   /** Paginated list with search (admin). AC #5 */
   list: adminProcedure.input(listFragrancesSchema).query(async ({ ctx, input }) => {
     const { page, perPage, search } = input;

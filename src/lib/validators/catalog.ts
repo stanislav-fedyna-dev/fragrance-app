@@ -48,6 +48,13 @@ export const listFragrancesSchema = z.object({
   search: z.string().optional(),
 });
 
+/** Public catalog browse query input. Story 2.2, AC #1, #6. */
+export const browseCatalogSchema = z.object({
+  page: z.number().int().min(1).default(1),
+  perPage: z.number().int().min(12).max(48).default(24),
+});
+
 export type CreateFragranceInput = z.infer<typeof createFragranceSchema>;
 export type UpdateFragranceInput = z.infer<typeof updateFragranceSchema>;
 export type ListFragrancesInput = z.infer<typeof listFragrancesSchema>;
+export type BrowseCatalogInput = z.infer<typeof browseCatalogSchema>;
