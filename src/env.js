@@ -21,6 +21,7 @@ export const env = createEnv({
     R2_SECRET_KEY: z.string().optional(),
     R2_BUCKET_NAME: z.string().optional(),
     R2_ENDPOINT: z.string().optional(),
+    R2_PUBLIC_URL: z.string().optional(), // Public CDN/domain for serving R2 files
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
@@ -46,6 +47,7 @@ export const env = createEnv({
     R2_SECRET_KEY: process.env.R2_SECRET_KEY,
     R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
     R2_ENDPOINT: process.env.R2_ENDPOINT,
+    R2_PUBLIC_URL: process.env.R2_PUBLIC_URL,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },

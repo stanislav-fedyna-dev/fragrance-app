@@ -34,6 +34,7 @@ const BUYER_PREFIXES = [
   "/favorites",
   "/checkout",
   "/settings",
+  "/seller-register", // requires auth, but not seller role (buyer → seller flow)
 ];
 
 /** Seller group prefix: requires seller or admin role. */

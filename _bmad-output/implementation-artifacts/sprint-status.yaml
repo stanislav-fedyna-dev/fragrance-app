@@ -45,7 +45,7 @@ development_status:
   1-1-project-scaffold-ta-development-environment: done
   1-2-buyer-registration-login-ta-password-recovery: done
   1-3-rbac-middleware-ta-guest-access: done
-  1-4-seller-registration-ta-verification-request: ready-for-dev
+  1-4-seller-registration-ta-verification-request: done
   1-5-verified-badge-ta-seller-profile-page: ready-for-dev
   epic-1-retrospective: optional
 

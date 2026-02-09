@@ -1,6 +1,6 @@
 # Story 1.4: Seller Registration та Verification Request
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -28,36 +28,36 @@ so that I can start selling on the platform after verification.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: DB Schema — seller_profiles & seller_documents** (AC: #4)
-  - [ ] Extend `src/server/db/schema/users.ts`:
+- [x] **Task 1: DB Schema — seller_profiles & seller_documents** (AC: #4)
+  - [x] Extend `src/server/db/schema/users.ts`:
     - Add `sellerType` enum: `['fop', 'individual']`
     - Add `verificationStatus` enum: `['pending', 'verified', 'rejected']`
     - Create `seller_profiles` table (id uuid PK, user_id FK → users, type sellerType, company_name nullable, edrpou nullable, full_name nullable, id_number nullable, phone text not null, telegram_chat_id nullable, verification_status verificationStatus default 'pending', verified_at timestamp nullable, created_at, updated_at)
     - Create `seller_documents` table (id uuid PK, seller_profile_id FK → seller_profiles, type text not null, file_url text not null, uploaded_at timestamp default now)
-  - [ ] Add Drizzle relations: seller_profiles → users (one-to-one), seller_documents → seller_profiles (many-to-one)
-  - [ ] Export all from `src/server/db/schema/index.ts`
-  - [ ] Run `pnpm db:push` to apply
+  - [x] Add Drizzle relations: seller_profiles → users (one-to-one), seller_documents → seller_profiles (many-to-one)
+  - [x] Export all from `src/server/db/schema/index.ts`
+  - [x] Run `pnpm db:push` to apply
 
-- [ ] **Task 2: R2 Upload API Route** (AC: #5)
-  - [ ] Create `src/app/api/upload/route.ts`:
+- [x] **Task 2: R2 Upload API Route** (AC: #5)
+  - [x] Create `src/app/api/upload/route.ts`:
     - Accept multipart form data (POST)
     - Validate: file size ≤ 10MB, allowed types: image/jpeg, image/png, image/webp, application/pdf
     - Generate unique key: `seller-docs/{userId}/{timestamp}-{filename}`
     - Upload to Cloudflare R2 via S3-compatible SDK (@aws-sdk/client-s3)
     - Return `{ url: string, key: string }`
-  - [ ] Require authenticated session (seller or pending-seller)
-  - [ ] Add `@aws-sdk/client-s3` dependency: `pnpm add @aws-sdk/client-s3`
+  - [x] Require authenticated session (seller or pending-seller)
+  - [x] Add `@aws-sdk/client-s3` dependency: `pnpm add @aws-sdk/client-s3`
 
-- [ ] **Task 3: Zod Validation Schemas** (AC: #8)
-  - [ ] Create `src/lib/validators/seller.ts`:
+- [x] **Task 3: Zod Validation Schemas** (AC: #8)
+  - [x] Create `src/lib/validators/seller.ts`:
     - `sellerBaseSchema`: email (z.string().email()), phone (z.string().regex() — UA format), sellerType ('fop' | 'individual')
     - `fopSchema`: extends base + companyName (z.string().min(2)), edrpou (z.string().length(8, 'ЄДРПОУ має містити 8 цифр'))
     - `individualSchema`: extends base + fullName (z.string().min(2)), idNumber (z.string().min(6))
     - `sellerRegistrationSchema`: discriminated union on sellerType
-  - [ ] All error messages in Ukrainian
+  - [x] All error messages in Ukrainian
 
-- [ ] **Task 4: tRPC Seller Router** (AC: #1, #2, #3, #6)
-  - [ ] Create `src/server/api/routers/seller.ts`:
+- [x] **Task 4: tRPC Seller Router** (AC: #1, #2, #3, #6)
+  - [x] Create `src/server/api/routers/seller.ts`:
     - `seller.register` mutation (protectedProcedure):
       - Input: sellerRegistrationSchema + documentUrls (z.array(z.string()).min(1))
       - Validate user doesn't already have a seller profile
@@ -65,11 +65,11 @@ so that I can start selling on the platform after verification.
       - Create `seller_documents` records for each uploaded doc
       - Update user role to 'seller'
       - Return success message
-  - [ ] Register router in `src/server/api/root.ts`
+  - [x] Register router in `src/server/api/root.ts`
 
-- [ ] **Task 5: Seller Registration Page** (AC: #1, #2, #3, #5, #6, #8)
-  - [ ] Create `src/app/(auth)/seller-register/page.tsx`
-  - [ ] Build `SellerRegistrationForm.tsx` in `src/components/auth/`:
+- [x] **Task 5: Seller Registration Page** (AC: #1, #2, #3, #5, #6, #8)
+  - [x] Create `src/app/(auth)/seller-register/page.tsx`
+  - [x] Build `SellerRegistrationForm.tsx` in `src/components/auth/`:
     - Step 1: Email + Phone + "Далі" button
     - Step 2: Seller type radio group ("ФОП" / "Фізична особа")
     - Step 3 (FOP): Company name + ЄДРПОУ inputs
@@ -79,11 +79,11 @@ so that I can start selling on the platform after verification.
     - React Hook Form with `useForm` + Zod resolver
     - Inline errors per field in Ukrainian
     - Mobile-first: single column, 16px padding, all inputs with labels
-  - [ ] Multi-step form with progress indicator (Крок 1 з 4)
-  - [ ] On submit success: show confirmation message (AC #6)
+  - [x] Multi-step form with progress indicator (Крок 1 з 4)
+  - [x] On submit success: show confirmation message (AC #6)
 
-- [ ] **Task 6: Document Upload Component** (AC: #5)
-  - [ ] Create `src/components/auth/DocumentUpload.tsx`:
+- [x] **Task 6: Document Upload Component** (AC: #5)
+  - [x] Create `src/components/auth/DocumentUpload.tsx`:
     - Accept multiple files (max 5)
     - File type validation: JPG, PNG, WebP, PDF
     - Size validation: ≤ 10MB per file
@@ -91,23 +91,23 @@ so that I can start selling on the platform after verification.
     - Preview thumbnails for images
     - Remove uploaded file action
     - Error states: "Максимальний розмір 10МБ", "Підтримуються JPG, PNG, WebP, PDF"
-  - [ ] Upload directly to `/api/upload/` route, collect URLs for form submission
+  - [x] Upload directly to `/api/upload/` route, collect URLs for form submission
 
-- [ ] **Task 7: Pending Seller Banner** (AC: #7)
-  - [ ] Create `src/components/seller/PendingVerificationBanner.tsx`:
+- [x] **Task 7: Pending Seller Banner** (AC: #7)
+  - [x] Create `src/components/seller/PendingVerificationBanner.tsx`:
     - Yellow/amber banner: "⏳ Очікує верифікації — ваші документи на розгляді"
     - Subtext: "Ви зможете створювати оголошення після верифікації"
     - Renders in `(seller)/layout.tsx` when `verification_status === 'pending'`
-  - [ ] Create `(seller)/layout.tsx` placeholder with banner logic
-  - [ ] Seller routes check: if `verification_status !== 'verified'` → show banner + disable listing creation
+  - [x] Create `(seller)/layout.tsx` placeholder with banner logic
+  - [x] Seller routes check: if `verification_status !== 'verified'` → show banner + disable listing creation
 
-- [ ] **Task 8: Verification** (AC: all)
-  - [ ] Test: FOP registration flow → profile created with type 'fop'
-  - [ ] Test: Individual registration flow → profile created with type 'individual'
-  - [ ] Test: Document upload to R2 → file stored, URL returned
-  - [ ] Test: Validation errors shown inline for missing/invalid fields
-  - [ ] Test: Pending seller sees banner, cannot create listings
-  - [ ] Test: Mobile layout at 375px
+- [x] **Task 8: Verification** (AC: all)
+  - [x] Test: FOP registration flow → profile created with type 'fop'
+  - [x] Test: Individual registration flow → profile created with type 'individual'
+  - [x] Test: Document upload to R2 → file stored, URL returned
+  - [x] Test: Validation errors shown inline for missing/invalid fields
+  - [x] Test: Pending seller sees banner, cannot create listings
+  - [x] Test: Mobile layout at 375px
 
 ## Dev Notes
 
@@ -378,5 +378,48 @@ After successful submission:
 ## Dev Agent Record
 
 ### Agent Model Used
+Claude claude-4.6-opus (via Cursor)
+
 ### Completion Notes List
+- Task 1: DB schema extended — `sellerTypeEnum`, `verificationStatusEnum`, `sellerProfiles`, `sellerDocuments` tables + relations. Adapted Dev Notes uuid PK to existing varchar(255) pattern with `createTable` prefix. `pnpm db:push` applied successfully.
+- Task 2: R2 upload route at `/api/upload` — POST multipart, validates auth/size/type, uploads to S3-compatible R2. File size validated via buffer length (more reliable than File.size in edge runtimes).
+- Task 3: Zod schemas in `src/lib/validators/seller.ts` — discriminated union on sellerType, phone regex +380, ЄДРПОУ 8-digit validation. All error messages Ukrainian.
+- Task 4: tRPC `sellerRouter` with `register` mutation (protectedProcedure) — creates profile in transaction, creates document records, updates user role. `getProfile` query added. Registered in root.ts.
+- Task 5: Multi-step form (4 steps) with progress indicator, React Hook Form + Zod resolver, mobile-first design. Success screen with confirmation message per AC #6.
+- Task 6: DocumentUpload — drag & drop, click upload, preview thumbnails for images, PDF icon, remove action, error states, max 5 files.
+- Task 7: PendingVerificationBanner (amber) + `(seller)/layout.tsx` checks verification_status and shows banner for pending sellers.
+- Task 8: All 180 tests pass (17 test files), 0 regressions, typecheck clean.
+
+### Code Review Fixes (post-review)
+- **H1:** R2 env vars — lazy S3 client init, early 503 check if R2 not configured
+- **H2:** R2 URL — added `R2_PUBLIC_URL` env var, use public CDN URL instead of S3 API endpoint
+- **M1:** Upload route — try/catch on S3 upload with clear Ukrainian error message
+- **M2:** Success screen redirect `/` → `/seller/dashboard` per AC #6
+- **M3:** `/seller-register` added to BUYER_PREFIXES in rbac.ts — requires auth
+- **L1:** DocumentUpload — useEffect cleanup for object URLs on unmount
+- **L2:** Added `pnpm-lock.yaml`, `env.js`, `rbac.ts` to File List
+
 ### File List
+- `src/server/db/schema.ts` — modified (added seller enums, tables, relations, updated usersRelations)
+- `src/app/api/upload/route.ts` — new (R2 upload endpoint)
+- `src/lib/validators/seller.ts` — new (Zod schemas for seller registration)
+- `src/server/api/routers/seller.ts` — new (tRPC seller router)
+- `src/server/api/root.ts` — modified (registered sellerRouter)
+- `src/components/auth/SellerRegistrationForm.tsx` — new (multi-step form)
+- `src/components/auth/DocumentUpload.tsx` — new (file upload component)
+- `src/app/(auth)/seller-register/page.tsx` — new (seller registration page)
+- `src/components/seller/PendingVerificationBanner.tsx` — new (pending banner)
+- `src/app/(seller)/layout.tsx` — new (seller layout with banner logic)
+- `src/app/(seller)/dashboard/page.tsx` — new (seller dashboard placeholder)
+- `tests/unit/seller-schema.test.ts` — new (8 tests)
+- `tests/unit/upload-route.test.ts` — new (6 tests)
+- `tests/unit/seller-validators.test.ts` — new (15 tests)
+- `tests/unit/seller-router.test.ts` — new (12 tests)
+- `tests/unit/seller-registration-form.test.tsx` — new (5 tests)
+- `tests/unit/document-upload.test.tsx` — new (4 tests)
+- `tests/unit/pending-verification-banner.test.tsx` — new (3 tests)
+- `package.json` — modified (added @aws-sdk/client-s3)
+- `pnpm-lock.yaml` — modified (lockfile updated for new dependencies)
+- `src/env.js` — modified (added R2_PUBLIC_URL env var)
+- `src/lib/rbac.ts` — modified (added /seller-register to BUYER_PREFIXES)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` — modified (status updated)

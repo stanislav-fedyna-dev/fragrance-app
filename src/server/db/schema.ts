@@ -4,6 +4,9 @@ import {
   pgEnum,
   pgTableCreator,
   primaryKey,
+  timestamp,
+  text,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 /** NextAuth account type — matches AdapterAccount["type"] without runtime import. */
 type AccountType = "oauth" | "oidc" | "email" | "webauthn";
@@ -16,6 +19,12 @@ export const createTable = pgTableCreator((name) => `fragrance_${name}`);
 
 // ─── Enums ──────────────────────────────────────────────
 export const userRoleEnum = pgEnum("user_role", ["buyer", "seller", "admin"]);
+export const sellerTypeEnum = pgEnum("seller_type", ["fop", "individual"]);
+export const verificationStatusEnum = pgEnum("verification_status", [
+  "pending",
+  "verified",
+  "rejected",
+]);
 
 // ─── Users (AC #1, #2) ─────────────────────────────────
 export const users = createTable("user", (d) => ({
@@ -41,9 +50,10 @@ export const users = createTable("user", (d) => ({
     .$onUpdate(() => new Date()),
 }));
 
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
   accounts: many(accounts),
   sessions: many(sessions),
+  sellerProfile: one(sellerProfiles),
 }));
 
 // ─── Accounts (NextAuth standard) ──────────────────────
@@ -124,4 +134,86 @@ export const posts = createTable(
     index("created_by_idx").on(t.createdById),
     index("name_idx").on(t.name),
   ],
+);
+
+// ─── Seller Profiles (Story 1.4, AC #2, #3, #4) ────────
+export const sellerProfiles = createTable(
+  "seller_profile",
+  (d) => ({
+    id: d
+      .varchar({ length: 255 })
+      .notNull()
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: d
+      .varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" })
+      .unique(),
+    type: sellerTypeEnum("type").notNull(),
+    companyName: d.text("company_name"), // FOP only
+    edrpou: d.text("edrpou"), // FOP only, 8 digits
+    fullName: d.text("full_name"), // Individual only
+    idNumber: d.text("id_number"), // Individual only
+    phone: d.text("phone").notNull(),
+    telegramChatId: d.text("telegram_chat_id"),
+    verificationStatus: verificationStatusEnum("verification_status")
+      .notNull()
+      .default("pending"),
+    verifiedAt: d.timestamp("verified_at", { mode: "date", withTimezone: true }),
+    createdAt: d
+      .timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: d
+      .timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  }),
+  (t) => [index("seller_profile_user_id_idx").on(t.userId)],
+);
+
+export const sellerProfilesRelations = relations(
+  sellerProfiles,
+  ({ one, many }) => ({
+    user: one(users, {
+      fields: [sellerProfiles.userId],
+      references: [users.id],
+    }),
+    documents: many(sellerDocuments),
+  }),
+);
+
+// ─── Seller Documents (Story 1.4, AC #5) ───────────────
+export const sellerDocuments = createTable(
+  "seller_document",
+  (d) => ({
+    id: d
+      .varchar({ length: 255 })
+      .notNull()
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    sellerProfileId: d
+      .varchar("seller_profile_id", { length: 255 })
+      .notNull()
+      .references(() => sellerProfiles.id, { onDelete: "cascade" }),
+    type: d.text("type").notNull(), // 'fop_certificate', 'passport', 'id_card', etc.
+    fileUrl: d.text("file_url").notNull(),
+    uploadedAt: d
+      .timestamp("uploaded_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  }),
+  (t) => [index("seller_doc_profile_id_idx").on(t.sellerProfileId)],
+);
+
+export const sellerDocumentsRelations = relations(
+  sellerDocuments,
+  ({ one }) => ({
+    sellerProfile: one(sellerProfiles, {
+      fields: [sellerDocuments.sellerProfileId],
+      references: [sellerProfiles.id],
+    }),
+  }),
 );
