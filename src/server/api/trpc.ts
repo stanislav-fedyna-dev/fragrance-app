@@ -131,3 +131,45 @@ export const protectedProcedure = t.procedure
       },
     });
   });
+
+/**
+ * Seller procedure — requires seller or admin role.
+ * Story 1.3, AC #5: sellerProcedure requires seller role.
+ * Throws UNAUTHORIZED first (no session), then FORBIDDEN (wrong role).
+ */
+export const sellerProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(({ ctx, next }) => {
+    if (!ctx.session?.user) {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    }
+    if (!["seller", "admin"].includes(ctx.session.user.role)) {
+      throw new TRPCError({ code: "FORBIDDEN" });
+    }
+    return next({
+      ctx: {
+        session: { ...ctx.session, user: ctx.session.user },
+      },
+    });
+  });
+
+/**
+ * Admin procedure — requires admin role.
+ * Story 1.3, AC #5: adminProcedure requires admin role.
+ * Throws UNAUTHORIZED first (no session), then FORBIDDEN (wrong role).
+ */
+export const adminProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(({ ctx, next }) => {
+    if (!ctx.session?.user) {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    }
+    if (ctx.session.user.role !== "admin") {
+      throw new TRPCError({ code: "FORBIDDEN" });
+    }
+    return next({
+      ctx: {
+        session: { ...ctx.session, user: ctx.session.user },
+      },
+    });
+  });

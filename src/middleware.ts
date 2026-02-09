@@ -1,11 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+
+import { getRouteGroup, hasRequiredRole } from "~/lib/rbac";
+import type { UserRole } from "~/lib/rbac";
 
 /**
- * In-memory rate limiter for auth routes (AC #7).
- * 10 req/min per IP for /api/auth/* and /(auth)/* routes.
- * MVP approach — production should use Redis.
+ * Middleware chain: Rate Limiter → Auth Check → RBAC → Route Handler
+ * Story 1.2: Rate limiting for auth routes.
+ * Story 1.3: RBAC for all route groups.
  */
 
+// ─── Rate Limiter (Story 1.2, AC #7) ───────────────────
 const RATE_LIMIT = 10;
 const WINDOW_MS = 60_000; // 1 minute
 
@@ -52,16 +57,17 @@ function isRateLimited(ip: string): boolean {
   return entry.count > RATE_LIMIT;
 }
 
-export function middleware(request: NextRequest) {
+// ─── Middleware (Story 1.3, AC #1-4) ────────────────────
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Rate limit auth routes only
+  // 1. Rate limiting for auth routes (Story 1.2)
   const isAuthRoute =
     pathname.startsWith("/api/auth") ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/register") ||
-    pathname.startsWith("/forgot-password") ||
-    pathname.startsWith("/reset-password");
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password";
 
   if (isAuthRoute) {
     const ip = getClientIp(request);
@@ -74,15 +80,47 @@ export function middleware(request: NextRequest) {
     }
   }
 
+  // 2. Determine route group
+  const routeGroup = getRouteGroup(pathname);
+
+  // Public and API routes pass through without auth check
+  if (routeGroup === "public" || routeGroup === "api") {
+    return NextResponse.next();
+  }
+
+  // 3. Get session token (JWT strategy — no DB hit in middleware)
+  const token = await getToken({ req: request });
+  const role = (token?.role as UserRole) ?? null;
+
+  // 4. Auth routes: redirect authenticated users away
+  if (routeGroup === "auth") {
+    if (token) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // 5. Protected routes: require authentication
+  if (!token) {
+    if (routeGroup === "buyer") {
+      // AC #2: redirect to login with callbackUrl
+      const callbackUrl = encodeURIComponent(pathname);
+      return NextResponse.redirect(
+        new URL(`/login?callbackUrl=${callbackUrl}`, request.url),
+      );
+    }
+    // Seller/Admin without session → login
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // 6. Role-based access check (AC #3, #4)
+  if (!hasRequiredRole(routeGroup, role)) {
+    return NextResponse.redirect(new URL("/forbidden", request.url));
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    "/api/auth/:path*",
-    "/login",
-    "/register",
-    "/forgot-password",
-    "/reset-password",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/webhooks).*)"],
 };

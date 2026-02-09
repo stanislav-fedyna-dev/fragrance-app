@@ -1,15 +1,13 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { compare } from "bcryptjs";
 import { eq } from "drizzle-orm";
-import {
-  type DefaultSession,
-  type NextAuthConfig,
-} from "next-auth";
+import { type DefaultSession, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
 import { env } from "~/env";
 import { loginSchema } from "~/lib/validators";
+import type { UserRole } from "~/lib/rbac";
 import { db } from "~/server/db";
 import {
   accounts,
@@ -18,8 +16,8 @@ import {
   verificationTokens,
 } from "~/server/db/schema";
 
-/** User role type extracted from schema enum. */
-export type UserRole = "buyer" | "seller" | "admin";
+/** Re-export UserRole from the single source of truth (rbac.ts). */
+export type { UserRole } from "~/lib/rbac";
 
 /**
  * Module augmentation for `next-auth` types.
@@ -64,40 +62,40 @@ if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
           response_type: "code",
         },
       },
-    }),
+    })
   );
 }
 
 providers.push(
   Credentials({
-      name: "credentials",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        const parsed = loginSchema.safeParse(credentials);
-        if (!parsed.success) return null;
+    name: "credentials",
+    credentials: {
+      email: { label: "Email", type: "email" },
+      password: { label: "Password", type: "password" },
+    },
+    async authorize(credentials) {
+      const parsed = loginSchema.safeParse(credentials);
+      if (!parsed.success) return null;
 
-        const { email, password } = parsed.data;
+      const { email, password } = parsed.data;
 
-        const user = await db.query.users.findFirst({
-          where: eq(users.email, email),
-        });
+      const user = await db.query.users.findFirst({
+        where: eq(users.email, email),
+      });
 
-        if (!user?.passwordHash) return null;
+      if (!user?.passwordHash) return null;
 
-        const isValid = await compare(password, user.passwordHash);
-        if (!isValid) return null;
+      const isValid = await compare(password, user.passwordHash);
+      if (!isValid) return null;
 
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          image: user.image,
-        };
-      },
-  }),
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+      };
+    },
+  })
 );
 
 export const authConfig = {
