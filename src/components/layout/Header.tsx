@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
 import type { Session } from "next-auth";
 
 import { Button } from "~/components/ui/button";
 import { UserMenu } from "~/components/layout/UserMenu";
+import { HeaderSearch } from "~/components/search/HeaderSearch";
 
 /**
  * Public layout header (Story 1.3, AC #6).
@@ -26,16 +26,9 @@ export function Header({ session }: { session: Session | null }) {
           fragrance
         </Link>
 
-        {/* Search icon (mobile) / Search bar placeholder (desktop) */}
-        <div className="flex items-center">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-dark-sage hover:text-sage"
-            aria-label="Пошук"
-          >
-            <Search className="size-5" />
-          </Button>
+        {/* Search: Desktop SearchBar + Mobile search icon */}
+        <div className="flex flex-1 items-center justify-center px-4">
+          <HeaderSearch />
         </div>
 
         {/* Auth controls */}

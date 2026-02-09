@@ -22,11 +22,53 @@ import {
   updateFragranceSchema,
   listFragrancesSchema,
   browseCatalogSchema,
+  searchQuerySchema,
 } from "~/lib/validators/catalog";
 import { generateFragranceSlug } from "~/lib/slug";
+import { searchProducts, searchBrands, getSuggestions } from "~/server/lib/search";
+import { redis } from "~/server/lib/redis";
 import type { CatalogItem } from "~/types/catalog";
+import type { SearchResponse } from "~/types/search";
 
 export const catalogRouter = createTRPCRouter({
+  /** Public autocomplete search. Story 2.3, AC #4, #7, #9. */
+  search: publicProcedure
+    .input(searchQuerySchema)
+    .query(async ({ input }): Promise<SearchResponse> => {
+      const normalizedQuery = input.query.toLowerCase().trim();
+      const cacheKey = `search:${normalizedQuery}`;
+
+      // Check Redis cache (60s TTL)
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          return JSON.parse(cached) as SearchResponse;
+        }
+      } catch {
+        // Redis unavailable — proceed without cache
+      }
+
+      const [products, brands] = await Promise.all([
+        searchProducts(normalizedQuery, 5),
+        searchBrands(normalizedQuery, 3),
+      ]);
+
+      // AC #7: When no results, provide alternative suggestions via trigram similarity
+      const suggestions =
+        products.length === 0 && brands.length === 0
+          ? await getSuggestions(normalizedQuery, 3)
+          : [];
+
+      const result: SearchResponse = { products, brands, suggestions };
+
+      // Cache result (best-effort, fire-and-forget — don't block response)
+      redis.setex(cacheKey, 60, JSON.stringify(result)).catch(() => {
+        // Redis unavailable — skip caching
+      });
+
+      return result;
+    }),
+
   /** Public catalog browse query. Story 2.2, AC #1, #6, #7 */
   browse: publicProcedure.input(browseCatalogSchema).query(async ({ ctx, input }) => {
     const { page, perPage } = input;

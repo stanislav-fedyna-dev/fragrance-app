@@ -54,6 +54,12 @@ export const browseCatalogSchema = z.object({
   perPage: z.number().int().min(12).max(48).default(24),
 });
 
+/** Public autocomplete search input. Story 2.3, AC #9. */
+export const searchQuerySchema = z.object({
+  query: z.string().min(2).max(100),
+});
+
+export type SearchQueryInput = z.infer<typeof searchQuerySchema>;
 export type CreateFragranceInput = z.infer<typeof createFragranceSchema>;
 export type UpdateFragranceInput = z.infer<typeof updateFragranceSchema>;
 export type ListFragrancesInput = z.infer<typeof listFragrancesSchema>;
