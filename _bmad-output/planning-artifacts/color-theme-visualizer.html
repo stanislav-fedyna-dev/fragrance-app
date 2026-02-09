@@ -1,0 +1,1933 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>fragrance-app — Color Theme Visualizer</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f5f5f5;
+        color: #1a1a1a;
+      }
+
+      /* Theme Switcher */
+      .theme-nav {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: #fff;
+        border-bottom: 1px solid #e5e5e5;
+        padding: 16px 24px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .theme-nav h1 {
+        font-size: 16px;
+        font-weight: 600;
+        margin-right: 16px;
+        white-space: nowrap;
+      }
+      .theme-btn {
+        padding: 8px 20px;
+        border: 2px solid #ddd;
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: all 0.2s;
+      }
+      .theme-btn:hover {
+        border-color: #999;
+      }
+      .theme-btn.active {
+        border-color: #1a1a1a;
+        background: #1a1a1a;
+        color: #fff;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 24px;
+      }
+
+      /* Theme Header */
+      .theme-header {
+        margin-bottom: 40px;
+      }
+      .theme-header h2 {
+        font-size: 28px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .theme-header p {
+        font-size: 16px;
+        color: #666;
+        line-height: 1.5;
+        max-width: 700px;
+      }
+
+      /* Color Palette */
+      .palette-section {
+        margin-bottom: 48px;
+      }
+      .palette-section h3 {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      .palette-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 12px;
+      }
+      .color-swatch {
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      }
+      .color-swatch .swatch {
+        height: 80px;
+      }
+      .color-swatch .info {
+        padding: 10px 12px;
+      }
+      .color-swatch .info .name {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+      .color-swatch .info .hex {
+        font-size: 11px;
+        color: #999;
+        font-family: monospace;
+      }
+
+      /* UI Preview Sections */
+      .preview-section {
+        margin-bottom: 48px;
+      }
+      .preview-section h3 {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 20px;
+      }
+
+      /* Product Card Preview */
+      .product-card {
+        background: #fff;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        max-width: 420px;
+      }
+      .product-card .product-image {
+        height: 280px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 48px;
+      }
+      .product-card .product-body {
+        padding: 20px;
+      }
+      .product-card .product-brand {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .product-card .product-name {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .product-card .product-concentration {
+        font-size: 13px;
+        margin-bottom: 16px;
+      }
+      .product-card .product-price {
+        font-size: 24px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .product-card .product-volume {
+        font-size: 13px;
+        margin-bottom: 16px;
+      }
+      .product-card .trust-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        margin-bottom: 12px;
+      }
+      .product-card .seller-info {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 0;
+        border-top: 1px solid;
+        margin-bottom: 16px;
+        font-size: 14px;
+      }
+      .product-card .seller-badge {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 6px;
+      }
+      .product-card .seller-sales {
+        font-size: 12px;
+      }
+      .product-card .buy-btn {
+        width: 100%;
+        padding: 14px;
+        border: none;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-bottom: 8px;
+        transition: transform 0.1s;
+      }
+      .product-card .buy-btn:hover {
+        transform: scale(0.98);
+      }
+      .product-card .also-selling {
+        font-size: 13px;
+        text-align: center;
+        padding: 8px;
+        cursor: pointer;
+      }
+
+      /* Seller Badges Preview */
+      .badges-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .badge-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      /* Buttons Preview */
+      .buttons-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .btn {
+        padding: 10px 24px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        border: 2px solid transparent;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .btn:hover {
+        transform: scale(0.97);
+      }
+
+      /* Order Timeline */
+      .timeline {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        max-width: 600px;
+        margin-bottom: 20px;
+      }
+      .timeline-step {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        flex: 1;
+        position: relative;
+      }
+      .timeline-step .dot {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 700;
+        z-index: 1;
+      }
+      .timeline-step .label {
+        font-size: 11px;
+        margin-top: 6px;
+        text-align: center;
+        font-weight: 500;
+      }
+      .timeline-line {
+        height: 3px;
+        flex: 1;
+        margin: 0 -4px;
+        margin-bottom: 20px;
+      }
+
+      /* Toast */
+      .toast {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 20px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 500;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      }
+
+      /* Notes Pyramid */
+      .notes-pyramid {
+        max-width: 300px;
+      }
+      .notes-layer {
+        padding: 10px 16px;
+        text-align: center;
+        margin-bottom: 2px;
+        font-size: 13px;
+      }
+      .notes-layer .layer-name {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+
+      /* Mobile Preview Frame */
+      .mobile-frame {
+        width: 375px;
+        border: 2px solid #ddd;
+        border-radius: 24px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+      }
+      .mobile-header {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+        border-bottom: 1px solid;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .mobile-body {
+        padding: 0;
+      }
+
+      /* Side by Side */
+      .side-by-side {
+        display: flex;
+        gap: 40px;
+        flex-wrap: wrap;
+      }
+      .side-by-side > * {
+        flex: 1;
+        min-width: 300px;
+      }
+
+      /* Emotional Descriptor */
+      .emotional-desc {
+        font-style: italic;
+        padding: 12px 16px;
+        border-left: 3px solid;
+        border-radius: 0 8px 8px 0;
+        font-size: 15px;
+        margin-bottom: 16px;
+      }
+
+      /* Dark mode helpers */
+      .on-dark {
+        color: #fff;
+      }
+
+      /* Section divider */
+      .divider {
+        height: 1px;
+        background: #e5e5e5;
+        margin: 48px 0;
+      }
+
+      /* Comparison table */
+      .comparison {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+        font-size: 14px;
+      }
+      .comparison th,
+      .comparison td {
+        padding: 12px 16px;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+      }
+      .comparison th {
+        font-weight: 600;
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .comparison td:first-child {
+        font-weight: 500;
+      }
+
+      /* Hide themes */
+      .theme-content {
+        display: none;
+      }
+      .theme-content.active {
+        display: block;
+      }
+
+      @media (max-width: 768px) {
+        .side-by-side {
+          flex-direction: column;
+        }
+        .mobile-frame {
+          width: 100%;
+        }
+        .palette-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="theme-nav">
+      <h1>fragrance-app themes</h1>
+      <button
+        class="theme-btn active"
+        onclick="switchTheme('ivory')"
+        id="btn-ivory"
+      >
+        A: Ivory & Oud
+      </button>
+      <button class="theme-btn" onclick="switchTheme('slate')" id="btn-slate">
+        B: Slate & Amber
+      </button>
+      <button class="theme-btn" onclick="switchTheme('forest')" id="btn-forest">
+        C: Forest & Gold
+      </button>
+    </nav>
+
+    <!-- ==================== THEME A: IVORY & OUD ==================== -->
+    <div class="theme-content active" id="theme-ivory">
+      <div class="container">
+        <div class="theme-header">
+          <h2>A: Ivory & Oud</h2>
+          <p>
+            Тепла, мінімалістична елегантність. Натхнення: Aesop, Le Labo,
+            byredo.com. Світлий фон з теплими акцентами — створює відчуття
+            бутику, а не маркетплейсу. Довіра через простоту та якість.
+          </p>
+        </div>
+
+        <div class="palette-section">
+          <h3>Core Palette</h3>
+          <div class="palette-grid">
+            <div class="color-swatch">
+              <div class="swatch" style="background: #1c1917"></div>
+              <div class="info">
+                <div class="name">Oud Black</div>
+                <div class="hex">#1C1917</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #44403c"></div>
+              <div class="info">
+                <div class="name">Warm Stone</div>
+                <div class="hex">#44403C</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #78716c"></div>
+              <div class="info">
+                <div class="name">Muted Sage</div>
+                <div class="hex">#78716C</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #a8a29e"></div>
+              <div class="info">
+                <div class="name">Soft Clay</div>
+                <div class="hex">#A8A29E</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #f5f5f4"></div>
+              <div class="info">
+                <div class="name">Ivory</div>
+                <div class="hex">#F5F5F4</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #fafaf9"></div>
+              <div class="info">
+                <div class="name">Porcelain</div>
+                <div class="hex">#FAFAF9</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="palette-section">
+          <h3>Semantic Colors</h3>
+          <div class="palette-grid">
+            <div class="color-swatch">
+              <div class="swatch" style="background: #1c1917"></div>
+              <div class="info">
+                <div class="name">Primary (CTA)</div>
+                <div class="hex">#1C1917</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #b45309"></div>
+              <div class="info">
+                <div class="name">Accent (Warm)</div>
+                <div class="hex">#B45309</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #166534"></div>
+              <div class="info">
+                <div class="name">Trust / Success</div>
+                <div class="hex">#166534</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #9a3412"></div>
+              <div class="info">
+                <div name="name">Error</div>
+                <div class="hex">#9A3412</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #92400e"></div>
+              <div class="info">
+                <div class="name">Warning</div>
+                <div class="hex">#92400E</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #1e6b5a"></div>
+              <div class="info">
+                <div class="name">Protection</div>
+                <div class="hex">#1E6B5A</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="preview-section">
+          <h3>Product Card — Mobile (375px)</h3>
+          <div class="mobile-frame">
+            <div
+              class="mobile-header"
+              style="background: #fafaf9; border-color: #e7e5e4"
+            >
+              <span style="color: #1c1917">← Montale</span>
+              <span style="color: #78716c">❤️</span>
+            </div>
+            <div class="mobile-body">
+              <div
+                style="
+                  height: 300px;
+                  background: linear-gradient(135deg, #f5f5f4 0%, #e7e5e4 100%);
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                "
+              >
+                <div
+                  style="
+                    width: 120px;
+                    height: 200px;
+                    background: linear-gradient(
+                      180deg,
+                      #44403c 0%,
+                      #1c1917 100%
+                    );
+                    border-radius: 8px 8px 4px 4px;
+                  "
+                ></div>
+              </div>
+              <div style="padding: 20px">
+                <div
+                  style="
+                    font-size: 11px;
+                    text-transform: uppercase;
+                    letter-spacing: 2px;
+                    color: #78716c;
+                    font-weight: 600;
+                    margin-bottom: 4px;
+                  "
+                >
+                  Montale
+                </div>
+                <div
+                  style="
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: #1c1917;
+                    margin-bottom: 2px;
+                  "
+                >
+                  Intense Cafe
+                </div>
+                <div
+                  style="font-size: 13px; color: #78716c; margin-bottom: 16px"
+                >
+                  Eau de Parfum · 100 мл
+                </div>
+
+                <div
+                  style="
+                    font-size: 28px;
+                    font-weight: 700;
+                    color: #1c1917;
+                    margin-bottom: 2px;
+                  "
+                >
+                  2 850 ₴
+                </div>
+                <div
+                  style="font-size: 12px; color: #78716c; margin-bottom: 16px"
+                >
+                  28.50 ₴/мл
+                </div>
+
+                <div
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 8px 14px;
+                    background: #f0fdf4;
+                    border-radius: 8px;
+                    font-size: 13px;
+                    color: #166534;
+                    font-weight: 500;
+                    margin-bottom: 16px;
+                  "
+                >
+                  🛡️ Оплата після перевірки · Повернення 14 днів
+                </div>
+
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 14px 0;
+                    border-top: 1px solid #e7e5e4;
+                    margin-bottom: 16px;
+                  "
+                >
+                  <div
+                    style="
+                      width: 36px;
+                      height: 36px;
+                      border-radius: 50%;
+                      background: #f5f5f4;
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+                      font-size: 14px;
+                      font-weight: 700;
+                      color: #1c1917;
+                    "
+                  >
+                    NP
+                  </div>
+                  <div>
+                    <div
+                      style="font-size: 14px; font-weight: 600; color: #1c1917"
+                    >
+                      NicheParfum
+                    </div>
+                    <div
+                      style="font-size: 12px; color: #166534; font-weight: 500"
+                    >
+                      ✓ Надійний продавець · 47 продажів
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  style="
+                    width: 100%;
+                    padding: 16px;
+                    background: #1c1917;
+                    color: #fafaf9;
+                    border: none;
+                    border-radius: 10px;
+                    font-size: 16px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    margin-bottom: 8px;
+                  "
+                >
+                  Купити зараз
+                </button>
+
+                <div
+                  style="
+                    text-align: center;
+                    padding: 10px;
+                    font-size: 13px;
+                    color: #78716c;
+                    cursor: pointer;
+                  "
+                >
+                  Також продають від 2 650 ₴
+                  <span style="color: #a8a29e">(4)</span> →
+                </div>
+
+                <div
+                  style="
+                    margin-top: 20px;
+                    padding-top: 20px;
+                    border-top: 1px solid #e7e5e4;
+                  "
+                >
+                  <div
+                    style="
+                      font-style: italic;
+                      color: #44403c;
+                      font-size: 14px;
+                      padding: 10px 14px;
+                      border-left: 3px solid #b45309;
+                      background: #fffbeb;
+                      border-radius: 0 8px 8px 0;
+                      margin-bottom: 16px;
+                    "
+                  >
+                    "Теплий, кавовий, ванільний — як кав'ярня взимку"
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #78716c;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Верхні ноти
+                  </div>
+                  <div
+                    style="font-size: 13px; color: #44403c; margin-bottom: 12px"
+                  >
+                    Кава · Троянда
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #78716c;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Серцеві ноти
+                  </div>
+                  <div
+                    style="font-size: 13px; color: #44403c; margin-bottom: 12px"
+                  >
+                    Ваніль · Амбра
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #78716c;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Базові ноти
+                  </div>
+                  <div style="font-size: 13px; color: #44403c">
+                    Білий мускус · Какао
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="preview-section">
+          <h3>Seller Badges System</h3>
+          <div class="badges-row">
+            <div class="badge-item" style="background: #f5f5f4; color: #44403c">
+              ✓ Верифікований · Новий
+            </div>
+            <div class="badge-item" style="background: #f5f5f4; color: #44403c">
+              ✓ Верифікований · 12 продажів
+            </div>
+            <div class="badge-item" style="background: #f0fdf4; color: #166534">
+              ✓ Надійний · 47 продажів
+            </div>
+            <div class="badge-item" style="background: #fef3c7; color: #92400e">
+              ⭐ Топ-продавець · 156 продажів
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Buttons</h3>
+          <div class="buttons-row">
+            <button class="btn" style="background: #1c1917; color: #fafaf9">
+              Купити зараз
+            </button>
+            <button
+              class="btn"
+              style="background: #f5f5f4; color: #1c1917; border-color: #d6d3d1"
+            >
+              Додати в обране
+            </button>
+            <button class="btn" style="background: #166534; color: #fff">
+              Опублікувати
+            </button>
+            <button
+              class="btn"
+              style="
+                background: transparent;
+                color: #1c1917;
+                border-color: #1c1917;
+              "
+            >
+              Скасувати
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Order Timeline</h3>
+          <div class="timeline">
+            <div class="timeline-step">
+              <div class="dot" style="background: #166534; color: #fff">✓</div>
+              <div class="label" style="color: #166534">Оплачено</div>
+            </div>
+            <div class="timeline-line" style="background: #166534"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #166534; color: #fff">✓</div>
+              <div class="label" style="color: #166534">Відправлено</div>
+            </div>
+            <div class="timeline-line" style="background: #b45309"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #b45309; color: #fff">●</div>
+              <div class="label" style="color: #b45309">В дорозі</div>
+            </div>
+            <div class="timeline-line" style="background: #d6d3d1"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #e7e5e4; color: #a8a29e">
+                4
+              </div>
+              <div class="label" style="color: #a8a29e">Отримано</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Toast Notifications</h3>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 12px;
+              align-items: flex-start;
+            "
+          >
+            <div
+              class="toast"
+              style="
+                background: #f0fdf4;
+                color: #166534;
+                border: 1px solid #bbf7d0;
+              "
+            >
+              ✅ Товар опублікований!
+            </div>
+            <div
+              class="toast"
+              style="
+                background: #fef2f2;
+                color: #9a3412;
+                border: 1px solid #fecaca;
+              "
+            >
+              ⚠️ Банк відхилив транзакцію. Спробуйте іншу картку
+            </div>
+            <div
+              class="toast"
+              style="
+                background: #fffbeb;
+                color: #92400e;
+                border: 1px solid #fde68a;
+              "
+            >
+              📦 Нове замовлення від Марина!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== THEME B: SLATE & AMBER ==================== -->
+    <div class="theme-content" id="theme-slate">
+      <div class="container">
+        <div class="theme-header">
+          <h2>B: Slate & Amber</h2>
+          <p>
+            Сучасний, впевнений, технологічний. Натхнення: Mr Porter, SSENSE,
+            StockX. Холодні сірі з теплим amber-акцентом — баланс між
+            tech-платформою та premium-контентом. Довіра через структуру та
+            ясність.
+          </p>
+        </div>
+
+        <div class="palette-section">
+          <h3>Core Palette</h3>
+          <div class="palette-grid">
+            <div class="color-swatch">
+              <div class="swatch" style="background: #0f172a"></div>
+              <div class="info">
+                <div class="name">Deep Slate</div>
+                <div class="hex">#0F172A</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #334155"></div>
+              <div class="info">
+                <div class="name">Slate</div>
+                <div class="hex">#334155</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #64748b"></div>
+              <div class="info">
+                <div class="name">Cool Gray</div>
+                <div class="hex">#64748B</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #94a3b8"></div>
+              <div class="info">
+                <div class="name">Silver</div>
+                <div class="hex">#94A3B8</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #f1f5f9"></div>
+              <div class="info">
+                <div class="name">Ice</div>
+                <div class="hex">#F1F5F9</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #ffffff"></div>
+              <div class="info">
+                <div class="name">White</div>
+                <div class="hex">#FFFFFF</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="palette-section">
+          <h3>Semantic Colors</h3>
+          <div class="palette-grid">
+            <div class="color-swatch">
+              <div class="swatch" style="background: #d97706"></div>
+              <div class="info">
+                <div class="name">Amber (CTA)</div>
+                <div class="hex">#D97706</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #0f172a"></div>
+              <div class="info">
+                <div class="name">Primary Text</div>
+                <div class="hex">#0F172A</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #059669"></div>
+              <div class="info">
+                <div class="name">Trust / Success</div>
+                <div class="hex">#059669</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #dc2626"></div>
+              <div class="info">
+                <div class="name">Error</div>
+                <div class="hex">#DC2626</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #d97706"></div>
+              <div class="info">
+                <div class="name">Warning</div>
+                <div class="hex">#D97706</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #0d9488"></div>
+              <div class="info">
+                <div class="name">Protection</div>
+                <div class="hex">#0D9488</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="preview-section">
+          <h3>Product Card — Mobile (375px)</h3>
+          <div class="mobile-frame">
+            <div
+              class="mobile-header"
+              style="background: #ffffff; border-color: #e2e8f0"
+            >
+              <span style="color: #0f172a">← Montale</span>
+              <span style="color: #64748b">❤️</span>
+            </div>
+            <div class="mobile-body">
+              <div
+                style="
+                  height: 300px;
+                  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                "
+              >
+                <div
+                  style="
+                    width: 120px;
+                    height: 200px;
+                    background: linear-gradient(
+                      180deg,
+                      #334155 0%,
+                      #0f172a 100%
+                    );
+                    border-radius: 8px 8px 4px 4px;
+                  "
+                ></div>
+              </div>
+              <div style="padding: 20px">
+                <div
+                  style="
+                    font-size: 11px;
+                    text-transform: uppercase;
+                    letter-spacing: 2px;
+                    color: #64748b;
+                    font-weight: 600;
+                    margin-bottom: 4px;
+                  "
+                >
+                  Montale
+                </div>
+                <div
+                  style="
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: #0f172a;
+                    margin-bottom: 2px;
+                  "
+                >
+                  Intense Cafe
+                </div>
+                <div
+                  style="font-size: 13px; color: #64748b; margin-bottom: 16px"
+                >
+                  Eau de Parfum · 100 мл
+                </div>
+
+                <div
+                  style="
+                    font-size: 28px;
+                    font-weight: 700;
+                    color: #0f172a;
+                    margin-bottom: 2px;
+                  "
+                >
+                  2 850 ₴
+                </div>
+                <div
+                  style="font-size: 12px; color: #64748b; margin-bottom: 16px"
+                >
+                  28.50 ₴/мл
+                </div>
+
+                <div
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 8px 14px;
+                    background: #f0fdfa;
+                    border-radius: 8px;
+                    font-size: 13px;
+                    color: #0d9488;
+                    font-weight: 500;
+                    margin-bottom: 16px;
+                  "
+                >
+                  🛡️ Оплата після перевірки · Повернення 14 днів
+                </div>
+
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 14px 0;
+                    border-top: 1px solid #e2e8f0;
+                    margin-bottom: 16px;
+                  "
+                >
+                  <div
+                    style="
+                      width: 36px;
+                      height: 36px;
+                      border-radius: 50%;
+                      background: #f1f5f9;
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+                      font-size: 14px;
+                      font-weight: 700;
+                      color: #0f172a;
+                    "
+                  >
+                    NP
+                  </div>
+                  <div>
+                    <div
+                      style="font-size: 14px; font-weight: 600; color: #0f172a"
+                    >
+                      NicheParfum
+                    </div>
+                    <div
+                      style="font-size: 12px; color: #059669; font-weight: 500"
+                    >
+                      ✓ Надійний продавець · 47 продажів
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  style="
+                    width: 100%;
+                    padding: 16px;
+                    background: #d97706;
+                    color: #fff;
+                    border: none;
+                    border-radius: 10px;
+                    font-size: 16px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    margin-bottom: 8px;
+                  "
+                >
+                  Купити зараз
+                </button>
+
+                <div
+                  style="
+                    text-align: center;
+                    padding: 10px;
+                    font-size: 13px;
+                    color: #64748b;
+                    cursor: pointer;
+                  "
+                >
+                  Також продають від 2 650 ₴
+                  <span style="color: #94a3b8">(4)</span> →
+                </div>
+
+                <div
+                  style="
+                    margin-top: 20px;
+                    padding-top: 20px;
+                    border-top: 1px solid #e2e8f0;
+                  "
+                >
+                  <div
+                    style="
+                      font-style: italic;
+                      color: #334155;
+                      font-size: 14px;
+                      padding: 10px 14px;
+                      border-left: 3px solid #d97706;
+                      background: #fffbeb;
+                      border-radius: 0 8px 8px 0;
+                      margin-bottom: 16px;
+                    "
+                  >
+                    "Теплий, кавовий, ванільний — як кав'ярня взимку"
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #64748b;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Верхні ноти
+                  </div>
+                  <div
+                    style="font-size: 13px; color: #334155; margin-bottom: 12px"
+                  >
+                    Кава · Троянда
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #64748b;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Серцеві ноти
+                  </div>
+                  <div
+                    style="font-size: 13px; color: #334155; margin-bottom: 12px"
+                  >
+                    Ваніль · Амбра
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #64748b;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Базові ноти
+                  </div>
+                  <div style="font-size: 13px; color: #334155">
+                    Білий мускус · Какао
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="preview-section">
+          <h3>Seller Badges System</h3>
+          <div class="badges-row">
+            <div class="badge-item" style="background: #f1f5f9; color: #334155">
+              ✓ Верифікований · Новий
+            </div>
+            <div class="badge-item" style="background: #f1f5f9; color: #334155">
+              ✓ Верифікований · 12 продажів
+            </div>
+            <div class="badge-item" style="background: #f0fdf4; color: #059669">
+              ✓ Надійний · 47 продажів
+            </div>
+            <div class="badge-item" style="background: #fef3c7; color: #b45309">
+              ⭐ Топ-продавець · 156 продажів
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Buttons</h3>
+          <div class="buttons-row">
+            <button class="btn" style="background: #d97706; color: #fff">
+              Купити зараз
+            </button>
+            <button
+              class="btn"
+              style="background: #f1f5f9; color: #0f172a; border-color: #cbd5e1"
+            >
+              Додати в обране
+            </button>
+            <button class="btn" style="background: #059669; color: #fff">
+              Опублікувати
+            </button>
+            <button
+              class="btn"
+              style="
+                background: transparent;
+                color: #0f172a;
+                border-color: #0f172a;
+              "
+            >
+              Скасувати
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Order Timeline</h3>
+          <div class="timeline">
+            <div class="timeline-step">
+              <div class="dot" style="background: #059669; color: #fff">✓</div>
+              <div class="label" style="color: #059669">Оплачено</div>
+            </div>
+            <div class="timeline-line" style="background: #059669"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #059669; color: #fff">✓</div>
+              <div class="label" style="color: #059669">Відправлено</div>
+            </div>
+            <div class="timeline-line" style="background: #d97706"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #d97706; color: #fff">●</div>
+              <div class="label" style="color: #d97706">В дорозі</div>
+            </div>
+            <div class="timeline-line" style="background: #cbd5e1"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #e2e8f0; color: #94a3b8">
+                4
+              </div>
+              <div class="label" style="color: #94a3b8">Отримано</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Toast Notifications</h3>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 12px;
+              align-items: flex-start;
+            "
+          >
+            <div
+              class="toast"
+              style="
+                background: #f0fdf4;
+                color: #059669;
+                border: 1px solid #a7f3d0;
+              "
+            >
+              ✅ Товар опублікований!
+            </div>
+            <div
+              class="toast"
+              style="
+                background: #fef2f2;
+                color: #dc2626;
+                border: 1px solid #fecaca;
+              "
+            >
+              ⚠️ Банк відхилив транзакцію. Спробуйте іншу картку
+            </div>
+            <div
+              class="toast"
+              style="
+                background: #fffbeb;
+                color: #b45309;
+                border: 1px solid #fde68a;
+              "
+            >
+              📦 Нове замовлення від Марина!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== THEME C: FOREST & GOLD ==================== -->
+    <div class="theme-content" id="theme-forest">
+      <div class="container">
+        <div class="theme-header">
+          <h2>C: Forest & Gold</h2>
+          <p>
+            Природний, автентичний, groundedний. Натхнення: Diptyque, Officine
+            Universelle Buly, Grown Alchemist. Глибокий зелений + gold —
+            парфумерна традиція та якість інгредієнтів. Довіра через
+            автентичність та натуральність.
+          </p>
+        </div>
+
+        <div class="palette-section">
+          <h3>Core Palette</h3>
+          <div class="palette-grid">
+            <div class="color-swatch">
+              <div class="swatch" style="background: #14231a"></div>
+              <div class="info">
+                <div class="name">Deep Forest</div>
+                <div class="hex">#14231A</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #1b3a2a"></div>
+              <div class="info">
+                <div class="name">Forest</div>
+                <div class="hex">#1B3A2A</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #4a6b5a"></div>
+              <div class="info">
+                <div class="name">Sage</div>
+                <div class="hex">#4A6B5A</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #8b9e90"></div>
+              <div class="info">
+                <div class="name">Lichen</div>
+                <div class="hex">#8B9E90</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #f2f0eb"></div>
+              <div class="info">
+                <div class="name">Parchment</div>
+                <div class="hex">#F2F0EB</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #faf9f6"></div>
+              <div class="info">
+                <div class="name">Cream</div>
+                <div class="hex">#FAF9F6</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="palette-section">
+          <h3>Semantic Colors</h3>
+          <div class="palette-grid">
+            <div class="color-swatch">
+              <div class="swatch" style="background: #1b3a2a"></div>
+              <div class="info">
+                <div class="name">Primary (CTA)</div>
+                <div class="hex">#1B3A2A</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #a67c37"></div>
+              <div class="info">
+                <div class="name">Gold Accent</div>
+                <div class="hex">#A67C37</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #2d6a4f"></div>
+              <div class="info">
+                <div class="name">Trust / Success</div>
+                <div class="hex">#2D6A4F</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #9b2c2c"></div>
+              <div class="info">
+                <div class="name">Error</div>
+                <div class="hex">#9B2C2C</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #926c15"></div>
+              <div class="info">
+                <div class="name">Warning</div>
+                <div class="hex">#926C15</div>
+              </div>
+            </div>
+            <div class="color-swatch">
+              <div class="swatch" style="background: #2d6a4f"></div>
+              <div class="info">
+                <div class="name">Protection</div>
+                <div class="hex">#2D6A4F</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="preview-section">
+          <h3>Product Card — Mobile (375px)</h3>
+          <div class="mobile-frame">
+            <div
+              class="mobile-header"
+              style="background: #faf9f6; border-color: #e8e5de"
+            >
+              <span style="color: #14231a">← Montale</span>
+              <span style="color: #4a6b5a">❤️</span>
+            </div>
+            <div class="mobile-body">
+              <div
+                style="
+                  height: 300px;
+                  background: linear-gradient(135deg, #f2f0eb 0%, #e8e5de 100%);
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                "
+              >
+                <div
+                  style="
+                    width: 120px;
+                    height: 200px;
+                    background: linear-gradient(
+                      180deg,
+                      #1b3a2a 0%,
+                      #14231a 100%
+                    );
+                    border-radius: 8px 8px 4px 4px;
+                  "
+                ></div>
+              </div>
+              <div style="padding: 20px; background: #faf9f6">
+                <div
+                  style="
+                    font-size: 11px;
+                    text-transform: uppercase;
+                    letter-spacing: 2px;
+                    color: #4a6b5a;
+                    font-weight: 600;
+                    margin-bottom: 4px;
+                  "
+                >
+                  Montale
+                </div>
+                <div
+                  style="
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: #14231a;
+                    margin-bottom: 2px;
+                  "
+                >
+                  Intense Cafe
+                </div>
+                <div
+                  style="font-size: 13px; color: #4a6b5a; margin-bottom: 16px"
+                >
+                  Eau de Parfum · 100 мл
+                </div>
+
+                <div
+                  style="
+                    font-size: 28px;
+                    font-weight: 700;
+                    color: #14231a;
+                    margin-bottom: 2px;
+                  "
+                >
+                  2 850 ₴
+                </div>
+                <div
+                  style="font-size: 12px; color: #4a6b5a; margin-bottom: 16px"
+                >
+                  28.50 ₴/мл
+                </div>
+
+                <div
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 8px 14px;
+                    background: #ecfdf5;
+                    border-radius: 8px;
+                    font-size: 13px;
+                    color: #2d6a4f;
+                    font-weight: 500;
+                    margin-bottom: 16px;
+                  "
+                >
+                  🛡️ Оплата після перевірки · Повернення 14 днів
+                </div>
+
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 14px 0;
+                    border-top: 1px solid #e8e5de;
+                    margin-bottom: 16px;
+                  "
+                >
+                  <div
+                    style="
+                      width: 36px;
+                      height: 36px;
+                      border-radius: 50%;
+                      background: #f2f0eb;
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+                      font-size: 14px;
+                      font-weight: 700;
+                      color: #14231a;
+                    "
+                  >
+                    NP
+                  </div>
+                  <div>
+                    <div
+                      style="font-size: 14px; font-weight: 600; color: #14231a"
+                    >
+                      NicheParfum
+                    </div>
+                    <div
+                      style="font-size: 12px; color: #2d6a4f; font-weight: 500"
+                    >
+                      ✓ Надійний продавець · 47 продажів
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  style="
+                    width: 100%;
+                    padding: 16px;
+                    background: #1b3a2a;
+                    color: #faf9f6;
+                    border: none;
+                    border-radius: 10px;
+                    font-size: 16px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    margin-bottom: 8px;
+                  "
+                >
+                  Купити зараз
+                </button>
+
+                <div
+                  style="
+                    text-align: center;
+                    padding: 10px;
+                    font-size: 13px;
+                    color: #4a6b5a;
+                    cursor: pointer;
+                  "
+                >
+                  Також продають від 2 650 ₴
+                  <span style="color: #8b9e90">(4)</span> →
+                </div>
+
+                <div
+                  style="
+                    margin-top: 20px;
+                    padding-top: 20px;
+                    border-top: 1px solid #e8e5de;
+                  "
+                >
+                  <div
+                    style="
+                      font-style: italic;
+                      color: #14231a;
+                      font-size: 14px;
+                      padding: 10px 14px;
+                      border-left: 3px solid #a67c37;
+                      background: #fdf8ef;
+                      border-radius: 0 8px 8px 0;
+                      margin-bottom: 16px;
+                    "
+                  >
+                    "Теплий, кавовий, ванільний — як кав'ярня взимку"
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #4a6b5a;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Верхні ноти
+                  </div>
+                  <div
+                    style="font-size: 13px; color: #1b3a2a; margin-bottom: 12px"
+                  >
+                    Кава · Троянда
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #4a6b5a;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Серцеві ноти
+                  </div>
+                  <div
+                    style="font-size: 13px; color: #1b3a2a; margin-bottom: 12px"
+                  >
+                    Ваніль · Амбра
+                  </div>
+                  <div
+                    style="
+                      font-size: 11px;
+                      text-transform: uppercase;
+                      letter-spacing: 1px;
+                      color: #4a6b5a;
+                      font-weight: 600;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Базові ноти
+                  </div>
+                  <div style="font-size: 13px; color: #1b3a2a">
+                    Білий мускус · Какао
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="preview-section">
+          <h3>Seller Badges System</h3>
+          <div class="badges-row">
+            <div class="badge-item" style="background: #f2f0eb; color: #1b3a2a">
+              ✓ Верифікований · Новий
+            </div>
+            <div class="badge-item" style="background: #f2f0eb; color: #1b3a2a">
+              ✓ Верифікований · 12 продажів
+            </div>
+            <div class="badge-item" style="background: #ecfdf5; color: #2d6a4f">
+              ✓ Надійний · 47 продажів
+            </div>
+            <div class="badge-item" style="background: #fdf8ef; color: #a67c37">
+              ⭐ Топ-продавець · 156 продажів
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Buttons</h3>
+          <div class="buttons-row">
+            <button class="btn" style="background: #1b3a2a; color: #faf9f6">
+              Купити зараз
+            </button>
+            <button
+              class="btn"
+              style="background: #f2f0eb; color: #14231a; border-color: #d5d0c8"
+            >
+              Додати в обране
+            </button>
+            <button class="btn" style="background: #2d6a4f; color: #fff">
+              Опублікувати
+            </button>
+            <button
+              class="btn"
+              style="
+                background: transparent;
+                color: #14231a;
+                border-color: #14231a;
+              "
+            >
+              Скасувати
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Order Timeline</h3>
+          <div class="timeline">
+            <div class="timeline-step">
+              <div class="dot" style="background: #2d6a4f; color: #fff">✓</div>
+              <div class="label" style="color: #2d6a4f">Оплачено</div>
+            </div>
+            <div class="timeline-line" style="background: #2d6a4f"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #2d6a4f; color: #fff">✓</div>
+              <div class="label" style="color: #2d6a4f">Відправлено</div>
+            </div>
+            <div class="timeline-line" style="background: #a67c37"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #a67c37; color: #fff">●</div>
+              <div class="label" style="color: #a67c37">В дорозі</div>
+            </div>
+            <div class="timeline-line" style="background: #d5d0c8"></div>
+            <div class="timeline-step">
+              <div class="dot" style="background: #e8e5de; color: #8b9e90">
+                4
+              </div>
+              <div class="label" style="color: #8b9e90">Отримано</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-section">
+          <h3>Toast Notifications</h3>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 12px;
+              align-items: flex-start;
+            "
+          >
+            <div
+              class="toast"
+              style="
+                background: #ecfdf5;
+                color: #2d6a4f;
+                border: 1px solid #a7f3d0;
+              "
+            >
+              ✅ Товар опублікований!
+            </div>
+            <div
+              class="toast"
+              style="
+                background: #fef2f2;
+                color: #9b2c2c;
+                border: 1px solid #fecaca;
+              "
+            >
+              ⚠️ Банк відхилив транзакцію. Спробуйте іншу картку
+            </div>
+            <div
+              class="toast"
+              style="
+                background: #fdf8ef;
+                color: #926c15;
+                border: 1px solid #f3dfa8;
+              "
+            >
+              📦 Нове замовлення від Марина!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== COMPARISON ==================== -->
+    <div style="max-width: 1200px; margin: 0 auto; padding: 32px 24px">
+      <div class="divider"></div>
+      <h3 style="font-size: 18px; font-weight: 600; margin-bottom: 16px">
+        Порівняння тем
+      </h3>
+      <table class="comparison">
+        <thead>
+          <tr>
+            <th>Критерій</th>
+            <th>A: Ivory & Oud</th>
+            <th>B: Slate & Amber</th>
+            <th>C: Forest & Gold</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Відчуття</td>
+            <td>Бутик, мінімалізм</td>
+            <td>Tech-платформа, ясність</td>
+            <td>Автентичність, традиція</td>
+          </tr>
+          <tr>
+            <td>Натхнення</td>
+            <td>Aesop, Le Labo</td>
+            <td>Mr Porter, StockX</td>
+            <td>Diptyque, Buly 1803</td>
+          </tr>
+          <tr>
+            <td>CTA колір</td>
+            <td>Чорний (елегантний)</td>
+            <td>Amber (енергійний)</td>
+            <td>Forest green (спокійний)</td>
+          </tr>
+          <tr>
+            <td>Впевненість через</td>
+            <td>Простоту та пустий простір</td>
+            <td>Структуру та контраст</td>
+            <td>Автентичність та природність</td>
+          </tr>
+          <tr>
+            <td>Марина бачить</td>
+            <td>"Це дорогий магазин"</td>
+            <td>"Це надійна платформа"</td>
+            <td>"Це місце для справжніх парфумів"</td>
+          </tr>
+          <tr>
+            <td>Андрій бачить</td>
+            <td>"Стильно, але де дані?"</td>
+            <td>"Зручна структура для порівняння"</td>
+            <td>"Розуміють парфумерію"</td>
+          </tr>
+          <tr>
+            <td>Ризик</td>
+            <td>Може здатись "порожнім" при 200 SKU</td>
+            <td>Може здатись "cold", не парфумерним</td>
+            <td>Може здатись "нішевим", не масовим</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <script>
+      function switchTheme(theme) {
+        document
+          .querySelectorAll(".theme-content")
+          .forEach((el) => el.classList.remove("active"));
+        document
+          .querySelectorAll(".theme-btn")
+          .forEach((el) => el.classList.remove("active"));
+        document.getElementById("theme-" + theme).classList.add("active");
+        document.getElementById("btn-" + theme).classList.add("active");
+      }
+    </script>
+  </body>
+</html>

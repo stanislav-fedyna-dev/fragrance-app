@@ -1,0 +1,111 @@
+# generated: 2026-02-09
+# project: fragrance-app
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+
+generated: 2026-02-09
+project: fragrance-app
+project_key: NOKEY
+tracking_system: file-system
+story_location: "_bmad-output/implementation-artifacts"
+
+development_status:
+  # Epic 1: Фундамент проєкту та Автентифікація
+  epic-1: in-progress
+  1-1-project-scaffold-ta-development-environment: done
+  1-2-buyer-registration-login-ta-password-recovery: ready-for-dev
+  1-3-rbac-middleware-ta-guest-access: ready-for-dev
+  1-4-seller-registration-ta-verification-request: ready-for-dev
+  1-5-verified-badge-ta-seller-profile-page: ready-for-dev
+  epic-1-retrospective: optional
+
+  # Epic 2: Master Catalog та Пошук
+  epic-2: in-progress
+  2-1-master-catalog-data-model-ta-seed: ready-for-dev
+  2-2-catalog-browse-page-z-ssr-ta-grid-list-toggle: ready-for-dev
+  2-3-search-z-autocomplete: ready-for-dev
+  2-4-filters-ta-sorting: ready-for-dev
+  2-5-seo-ta-new-fragrance-request: ready-for-dev
+  epic-2-retrospective: optional
+
+  # Epic 3: Лістинги продавців та Картки товарів
+  epic-3: in-progress
+  3-1-seller-listing-creation-z-master-catalog: ready-for-dev
+  3-2-listing-management-ta-photo-upload: ready-for-dev
+  3-3-product-card-page-above-the-fold: ready-for-dev
+  3-4-product-card-page-below-the-fold-ta-multi-seller-view: ready-for-dev
+  3-5-favorites: ready-for-dev
+  epic-3-retrospective: optional
+
+  # Epic 4: Кошик та Checkout
+  epic-4: in-progress
+  4-1-cart-state-management: ready-for-dev
+  4-2-np-autocomplete-ta-delivery-cost: ready-for-dev
+  4-3-monobank-payment-integration: ready-for-dev
+  4-4-checkout-flow-ta-order-confirmation: ready-for-dev
+  epic-4-retrospective: optional
+
+  # Epic 5: Життєвий цикл замовлень та Доставка
+  epic-5: in-progress
+  5-1-buyer-order-dashboard-ta-tracking: ready-for-dev
+  5-2-seller-order-management: ready-for-dev
+  5-3-ttn-generation-ta-shipment: ready-for-dev
+  5-4-order-lifecycle-sla-ta-auto-actions: ready-for-dev
+  epic-5-retrospective: optional
+
+  # Epic 6: Сповіщення
+  epic-6: in-progress
+  6-1-notification-infrastructure-ta-template-registry: ready-for-dev
+  6-2-seller-telegram-notifications: ready-for-dev
+  6-3-buyer-email-notifications-ta-post-purchase: ready-for-dev
+  epic-6-retrospective: optional
+
+  # Epic 7: Відгуки та Система довіри
+  epic-7: in-progress
+  7-1-review-creation-ta-rating-calculation: ready-for-dev
+  7-2-trust-badges-ta-seller-public-profile: ready-for-dev
+  epic-7-retrospective: optional
+
+  # Epic 8: Суперечки та Вирішення
+  epic-8: in-progress
+  8-1-dispute-opening-ta-evidence-submission: ready-for-dev
+  8-2-seller-response-ta-mutual-resolution: ready-for-dev
+  8-3-admin-escalation-ta-refund-processing: ready-for-dev
+  epic-8-retrospective: optional
+
+  # Epic 9: Панель адміністратора
+  epic-9: in-progress
+  9-1-admin-dashboard-ta-user-management: ready-for-dev
+  9-2-seller-verification-ta-catalog-moderation: ready-for-dev
+  9-3-order-monitoring-ta-platform-analytics: ready-for-dev
+  epic-9-retrospective: optional
