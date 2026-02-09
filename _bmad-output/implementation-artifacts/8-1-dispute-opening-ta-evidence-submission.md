@@ -39,24 +39,36 @@ so that I can initiate a resolution process when the received product does not m
   - [ ] Define `disputeResolutionTypeEnum` pgEnum: `['refund_full', 'refund_partial', 'closed_buyer', 'closed_seller']`
   - [ ] Define `disputes` table:
     ```typescript
-    export const disputes = pgTable('disputes', {
-      id: uuid('id').defaultRandom().primaryKey(),
-      orderId: uuid('order_id').notNull().references(() => orders.id),
-      buyerId: uuid('buyer_id').notNull().references(() => users.id),
-      sellerId: uuid('seller_id').notNull().references(() => users.id),
-      type: disputeTypeEnum('type').notNull(),
-      status: disputeStatusEnum('status').notNull().default('open'),
-      buyerDescription: text('buyer_description').notNull(),
-      buyerEvidence: jsonb('buyer_evidence').$type<string[]>().notNull().default([]),
-      sellerResponse: text('seller_response'),
-      sellerEvidence: jsonb('seller_evidence').$type<string[]>(),
-      resolution: text('resolution'),
-      resolutionType: disputeResolutionTypeEnum('resolution_type'),
-      refundAmount: integer('refund_amount'),
-      resolvedBy: uuid('resolved_by').references(() => users.id),
-      createdAt: timestamp('created_at').defaultNow().notNull(),
-      updatedAt: timestamp('updated_at').defaultNow().notNull().$onUpdate(() => new Date()),
-      slaDeadline: timestamp('sla_deadline').notNull(),
+    export const disputes = pgTable("disputes", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      orderId: uuid("order_id")
+        .notNull()
+        .references(() => orders.id),
+      buyerId: uuid("buyer_id")
+        .notNull()
+        .references(() => users.id),
+      sellerId: uuid("seller_id")
+        .notNull()
+        .references(() => users.id),
+      type: disputeTypeEnum("type").notNull(),
+      status: disputeStatusEnum("status").notNull().default("open"),
+      buyerDescription: text("buyer_description").notNull(),
+      buyerEvidence: jsonb("buyer_evidence")
+        .$type<string[]>()
+        .notNull()
+        .default([]),
+      sellerResponse: text("seller_response"),
+      sellerEvidence: jsonb("seller_evidence").$type<string[]>(),
+      resolution: text("resolution"),
+      resolutionType: disputeResolutionTypeEnum("resolution_type"),
+      refundAmount: integer("refund_amount"),
+      resolvedBy: uuid("resolved_by").references(() => users.id),
+      createdAt: timestamp("created_at").defaultNow().notNull(),
+      updatedAt: timestamp("updated_at")
+        .defaultNow()
+        .notNull()
+        .$onUpdate(() => new Date()),
+      slaDeadline: timestamp("sla_deadline").notNull(),
     });
     ```
   - [ ] Define Drizzle relations: dispute → order, dispute → buyer, dispute → seller, dispute → resolvedBy
@@ -67,24 +79,38 @@ so that I can initiate a resolution process when the received product does not m
 - [ ] **Task 2: Dispute Type Definitions** (AC: #1, #9)
   - [ ] Create `src/types/dispute.ts`
   - [ ] Define TypeScript types matching schema:
+
     ```typescript
-    export type DisputeType = 'counterfeit' | 'damaged' | 'wrong_item' | 'not_as_described';
-    export type DisputeStatus = 'open' | 'seller_response' | 'escalated' | 'resolved' | 'closed';
-    export type DisputeResolutionType = 'refund_full' | 'refund_partial' | 'closed_buyer' | 'closed_seller';
+    export type DisputeType =
+      | "counterfeit"
+      | "damaged"
+      | "wrong_item"
+      | "not_as_described";
+    export type DisputeStatus =
+      | "open"
+      | "seller_response"
+      | "escalated"
+      | "resolved"
+      | "closed";
+    export type DisputeResolutionType =
+      | "refund_full"
+      | "refund_partial"
+      | "closed_buyer"
+      | "closed_seller";
 
     export const disputeTypeLabels: Record<DisputeType, string> = {
-      counterfeit: 'Підробка',
-      damaged: 'Пошкоджений товар',
-      wrong_item: 'Неправильний товар',
-      not_as_described: 'Не відповідає опису',
+      counterfeit: "Підробка",
+      damaged: "Пошкоджений товар",
+      wrong_item: "Неправильний товар",
+      not_as_described: "Не відповідає опису",
     };
 
     export const disputeStatusLabels: Record<DisputeStatus, string> = {
-      open: 'Відкрито',
-      seller_response: 'Відповідь продавця',
-      escalated: 'Ескальовано',
-      resolved: 'Вирішено',
-      closed: 'Закрито',
+      open: "Відкрито",
+      seller_response: "Відповідь продавця",
+      escalated: "Ескальовано",
+      resolved: "Вирішено",
+      closed: "Закрито",
     };
 
     export interface DisputeDetail {
@@ -138,9 +164,20 @@ so that I can initiate a resolution process when the received product does not m
   - [ ] Zod form validation schema:
     ```typescript
     const disputeFormSchema = z.object({
-      type: z.enum(['counterfeit', 'damaged', 'wrong_item', 'not_as_described']),
-      description: z.string().min(20, 'Мінімум 20 символів').max(2000, 'Максимум 2000 символів'),
-      photos: z.array(z.instanceof(File)).min(1, 'Додайте хоча б 1 фото').max(5, 'Максимум 5 фото'),
+      type: z.enum([
+        "counterfeit",
+        "damaged",
+        "wrong_item",
+        "not_as_described",
+      ]),
+      description: z
+        .string()
+        .min(20, "Мінімум 20 символів")
+        .max(2000, "Максимум 2000 символів"),
+      photos: z
+        .array(z.instanceof(File))
+        .min(1, "Додайте хоча б 1 фото")
+        .max(5, "Максимум 5 фото"),
     });
     ```
 
@@ -170,6 +207,7 @@ so that I can initiate a resolution process when the received product does not m
   - [ ] Fetch dispute via tRPC `dispute.getByOrderId`
   - [ ] Display: dispute type badge, buyer description, evidence photos (lightbox), status badge
   - [ ] SLA countdown component `SlaCountdown`:
+
     ```typescript
     function SlaCountdown({ deadline }: { deadline: Date }) {
       const [timeLeft, setTimeLeft] = useState(getTimeLeft(deadline));
@@ -194,6 +232,7 @@ so that I can initiate a resolution process when the received product does not m
       );
     }
     ```
+
   - [ ] Evidence gallery: grid of thumbnails, click to open full-size in lightbox/dialog
 
 - [ ] **Task 8: tRPC Dispute Router** (AC: #1, #5, #6, #7, #8)
@@ -201,13 +240,20 @@ so that I can initiate a resolution process when the received product does not m
   - [ ] `dispute.create` — mutation:
     ```typescript
     create: protectedProcedure
-      .input(z.object({
-        id: z.string().uuid(),
-        orderId: z.string().uuid(),
-        type: z.enum(['counterfeit', 'damaged', 'wrong_item', 'not_as_described']),
-        description: z.string().min(20).max(2000),
-        evidenceUrls: z.array(z.string().url()).min(1).max(5),
-      }))
+      .input(
+        z.object({
+          id: z.string().uuid(),
+          orderId: z.string().uuid(),
+          type: z.enum([
+            "counterfeit",
+            "damaged",
+            "wrong_item",
+            "not_as_described",
+          ]),
+          description: z.string().min(20).max(2000),
+          evidenceUrls: z.array(z.string().url()).min(1).max(5),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Verify order belongs to buyer
         // 2. Verify order status is delivered/completed
@@ -217,7 +263,7 @@ so that I can initiate a resolution process when the received product does not m
         // 6. Update order status to 'dispute'
         // 7. Emit 'dispute.opened' event → Telegram to seller
         // 8. Return dispute
-      })
+      });
     ```
   - [ ] `dispute.getByOrderId` — query: fetch dispute by orderId, verify buyer owns order
   - [ ] `dispute.getUploadUrls` — mutation (see Task 3)
@@ -253,23 +299,36 @@ so that I can initiate a resolution process when the received product does not m
 
 ```typescript
 // src/types/dispute.ts
-export type DisputeType = 'counterfeit' | 'damaged' | 'wrong_item' | 'not_as_described';
-export type DisputeStatus = 'open' | 'seller_response' | 'escalated' | 'resolved' | 'closed';
-export type DisputeResolutionType = 'refund_full' | 'refund_partial' | 'closed_buyer' | 'closed_seller';
+export type DisputeType =
+  | "counterfeit"
+  | "damaged"
+  | "wrong_item"
+  | "not_as_described";
+export type DisputeStatus =
+  | "open"
+  | "seller_response"
+  | "escalated"
+  | "resolved"
+  | "closed";
+export type DisputeResolutionType =
+  | "refund_full"
+  | "refund_partial"
+  | "closed_buyer"
+  | "closed_seller";
 
 export const disputeTypeLabels: Record<DisputeType, string> = {
-  counterfeit: 'Підробка',
-  damaged: 'Пошкоджений товар',
-  wrong_item: 'Неправильний товар',
-  not_as_described: 'Не відповідає опису',
+  counterfeit: "Підробка",
+  damaged: "Пошкоджений товар",
+  wrong_item: "Неправильний товар",
+  not_as_described: "Не відповідає опису",
 };
 
 export const disputeStatusLabels: Record<DisputeStatus, string> = {
-  open: 'Відкрито',
-  seller_response: 'Відповідь продавця',
-  escalated: 'Ескальовано',
-  resolved: 'Вирішено',
-  closed: 'Закрито',
+  open: "Відкрито",
+  seller_response: "Відповідь продавця",
+  escalated: "Ескальовано",
+  resolved: "Вирішено",
+  closed: "Закрито",
 };
 ```
 
@@ -277,11 +336,11 @@ export const disputeStatusLabels: Record<DisputeStatus, string> = {
 
 ```typescript
 // Use the same R2 client pattern established in Story 3.2
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const r2Client = new S3Client({
-  region: 'auto',
+  region: "auto",
   endpoint: env.R2_ENDPOINT,
   credentials: {
     accessKeyId: env.R2_ACCESS_KEY_ID,
@@ -306,20 +365,21 @@ async function getPresignedUploadUrl(key: string, contentType: string) {
 async function uploadToR2(
   file: File,
   uploadUrl: string,
-  onProgress: (pct: number) => void,
+  onProgress: (pct: number) => void
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.upload.addEventListener('progress', (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.upload.addEventListener("progress", (e) => {
+      if (e.lengthComputable)
+        onProgress(Math.round((e.loaded / e.total) * 100));
     });
-    xhr.addEventListener('load', () => {
+    xhr.addEventListener("load", () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
       else reject(new Error(`Upload failed: ${xhr.status}`));
     });
-    xhr.addEventListener('error', () => reject(new Error('Upload error')));
-    xhr.open('PUT', uploadUrl);
-    xhr.setRequestHeader('Content-Type', file.type);
+    xhr.addEventListener("error", () => reject(new Error("Upload error")));
+    xhr.open("PUT", uploadUrl);
+    xhr.setRequestHeader("Content-Type", file.type);
     xhr.send(file);
   });
 }
@@ -345,7 +405,7 @@ function getTimeLeft(deadline: Date) {
 ### 14-Day Eligibility Check
 
 ```typescript
-import { differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from "date-fns";
 
 // Server-side validation
 function isDisputeWindowOpen(deliveredAt: Date): boolean {
@@ -421,10 +481,13 @@ src/server/api/routers/dispute.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

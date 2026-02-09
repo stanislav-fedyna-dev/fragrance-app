@@ -173,6 +173,7 @@ so that I can complete my purchase confidently and know exactly what to expect.
 ### Vaul Drawer Setup
 
 Install Vaul for mobile bottom sheet:
+
 ```bash
 pnpm add vaul
 ```
@@ -226,9 +227,9 @@ export function CheckoutSheet({ open, onOpenChange, listing, quantity }: Checkou
 
 ```typescript
 // src/hooks/useMediaQuery.ts
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
@@ -237,8 +238,8 @@ export function useMediaQuery(query: string): boolean {
     const media = window.matchMedia(query);
     setMatches(media.matches);
     const listener = (e: MediaQueryListEvent) => setMatches(e.matches);
-    media.addEventListener('change', listener);
-    return () => media.removeEventListener('change', listener);
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
   }, [query]);
 
   return matches;
@@ -249,11 +250,11 @@ export function useMediaQuery(query: string): boolean {
 
 ```typescript
 // src/hooks/useCheckoutAuth.ts
-'use client';
+"use client";
 
-import { useSession, signIn } from 'next-auth/react';
+import { useSession, signIn } from "next-auth/react";
 
-const CHECKOUT_INTENT_KEY = 'checkout_intent';
+const CHECKOUT_INTENT_KEY = "checkout_intent";
 
 export function useCheckoutAuth() {
   const { data: session, status } = useSession();
@@ -270,9 +271,9 @@ export function useCheckoutAuth() {
   };
 
   const requireAuth = async (intent: CheckoutIntent) => {
-    if (status === 'authenticated') return true;
+    if (status === "authenticated") return true;
     saveIntent(intent);
-    await signIn('google'); // Redirect to OAuth
+    await signIn("google"); // Redirect to OAuth
     return false; // Won't reach here due to redirect
   };
 
@@ -284,16 +285,16 @@ export function useCheckoutAuth() {
 
 ```typescript
 // src/hooks/useCheckoutForm.ts
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 const checkoutSchema = z.object({
-  deliveryCity: z.string().min(1, 'Оберіть місто'),
+  deliveryCity: z.string().min(1, "Оберіть місто"),
   deliveryCityRef: z.string().min(1),
-  deliveryDepartment: z.string().min(1, 'Оберіть відділення'),
+  deliveryDepartment: z.string().min(1, "Оберіть відділення"),
   deliveryDepartmentRef: z.string().min(1),
-  paymentMethod: z.enum(['apple_pay', 'google_pay', 'card']),
+  paymentMethod: z.enum(["apple_pay", "google_pay", "card"]),
 });
 
 type CheckoutFormData = z.infer<typeof checkoutSchema>;
@@ -333,9 +334,9 @@ type CheckoutFormData = z.infer<typeof checkoutSchema>;
 
 ```typescript
 // src/hooks/useVisualViewport.ts
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 export function useVisualViewport() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -349,8 +350,8 @@ export function useVisualViewport() {
       setKeyboardHeight(Math.max(0, keyboardH));
     };
 
-    viewport.addEventListener('resize', onResize);
-    return () => viewport.removeEventListener('resize', onResize);
+    viewport.addEventListener("resize", onResize);
+    return () => viewport.removeEventListener("resize", onResize);
   }, []);
 
   return { keyboardHeight };
@@ -399,10 +400,13 @@ src/hooks/useVisualViewport.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

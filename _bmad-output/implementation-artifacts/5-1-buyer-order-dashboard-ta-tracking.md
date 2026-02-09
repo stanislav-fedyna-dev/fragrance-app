@@ -46,16 +46,16 @@ so that I can stay informed about my purchases without leaving the app.
   - [ ] Status-to-label mapping (Ukrainian):
     ```typescript
     const statusLabels: Record<OrderStatus, string> = {
-      pending_payment: 'Очікує оплати',
-      pending_confirmation: 'Очікує підтвердження',
-      confirmed: 'Підтверджено',
-      shipped: 'Відправлено',
-      in_transit: 'В дорозі',
-      delivered: 'Доставлено',
-      completed: 'Отримано',
-      cancelled: 'Скасовано',
-      rejected: 'Відхилено',
-      dispute: 'Спір',
+      pending_payment: "Очікує оплати",
+      pending_confirmation: "Очікує підтвердження",
+      confirmed: "Підтверджено",
+      shipped: "Відправлено",
+      in_transit: "В дорозі",
+      delivered: "Доставлено",
+      completed: "Отримано",
+      cancelled: "Скасовано",
+      rejected: "Відхилено",
+      dispute: "Спір",
     };
     ```
   - [ ] Status-to-color mapping using shadcn Badge variants + custom colors:
@@ -145,16 +145,18 @@ so that I can stay informed about my purchases without leaving the app.
   - [ ] `order.getMyOrders` — query, returns buyer's orders with first product image, seller name, sorted desc
     ```typescript
     getMyOrders: protectedProcedure
-      .input(z.object({
-        cursor: z.string().uuid().optional(),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          cursor: z.string().uuid().optional(),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Fetch orders where buyer_id = ctx.session.user.id
         // Join first order_item + listing for image/name
         // Join seller user for name
         // Cursor-based pagination on created_at
-      })
+      });
     ```
   - [ ] `order.getById` — query, returns full order with items, events, payment, tracking
   - [ ] `order.remindSeller` — mutation (see Task 7)
@@ -164,20 +166,26 @@ so that I can stay informed about my purchases without leaving the app.
   - [ ] Add `tracking_data` JSONB column to `orders` table (migration)
   - [ ] Add `ttn` text column to `orders` table if not present
   - [ ] Create BullMQ repeatable job `poll-np-tracking` in `delivery` queue:
+
     ```typescript
     // src/server/jobs/delivery.worker.ts
-    import { Worker } from 'bullmq';
+    import { Worker } from "bullmq";
 
-    const deliveryWorker = new Worker('delivery', async (job) => {
-      if (job.name === 'poll-np-tracking') {
-        // 1. Fetch all orders with status shipped/in_transit and ttn
-        // 2. For each: call Nova Poshta tracking API
-        // 3. Update orders.tracking_data with response
-        // 4. If NP status = delivered → update order status to delivered
-        //    + create order_events record + emit event
-      }
-    }, { connection: redis });
+    const deliveryWorker = new Worker(
+      "delivery",
+      async (job) => {
+        if (job.name === "poll-np-tracking") {
+          // 1. Fetch all orders with status shipped/in_transit and ttn
+          // 2. For each: call Nova Poshta tracking API
+          // 3. Update orders.tracking_data with response
+          // 4. If NP status = delivered → update order status to delivered
+          //    + create order_events record + emit event
+        }
+      },
+      { connection: redis }
+    );
     ```
+
   - [ ] Schedule: every 2 hours (`repeat: { every: 2 * 60 * 60 * 1000 }`)
   - [ ] Skip orders already in delivered/completed/cancelled status
   - [ ] Auto-transition: if NP reports delivered → update order status
@@ -255,14 +263,14 @@ export interface NPTrackingData {
 ### Date Formatting
 
 ```typescript
-import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { format } from "date-fns";
+import { uk } from "date-fns/locale";
 
 // Order date: "09.02.2026"
-format(order.createdAt, 'dd.MM.yyyy');
+format(order.createdAt, "dd.MM.yyyy");
 
 // Timeline timestamp: "9 лют 2026, 14:30"
-format(event.createdAt, 'd MMM yyyy, HH:mm', { locale: uk });
+format(event.createdAt, "d MMM yyyy, HH:mm", { locale: uk });
 
 // Estimated delivery: "11–13 лютого"
 // Calculate 3-5 business days from ship date
@@ -314,7 +322,7 @@ format(event.createdAt, 'd MMM yyyy, HH:mm', { locale: uk });
 const orders = await tx.query.orders.findMany({
   where: and(
     eq(orders.buyerId, ctx.session.user.id),
-    input.cursor ? lt(orders.createdAt, input.cursor) : undefined,
+    input.cursor ? lt(orders.createdAt, input.cursor) : undefined
   ),
   orderBy: [desc(orders.createdAt)],
   limit: input.limit + 1, // fetch one extra to determine hasMore
@@ -375,10 +383,13 @@ src/types/order.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

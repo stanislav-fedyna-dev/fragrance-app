@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import {
+  createTRPCRouter,
+  protectedProcedure,
+  publicProcedure,
+} from "~/server/api/trpc";
 import {
   sellerRegistrationSchema,
   documentUrlsSchema,
@@ -12,8 +16,26 @@ import {
   sellerDocuments,
   users,
 } from "~/server/db/schema";
+import { getSellerPublicProfile } from "~/server/services/trust";
 
 export const sellerRouter = createTRPCRouter({
+  /**
+   * Public query: get seller's public profile (Story 1.5, AC #3).
+   * Does NOT expose PII (idNumber, phone, edrpou, email).
+   */
+  getPublicProfile: publicProcedure
+    .input(z.object({ sellerId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const profile = await getSellerPublicProfile(ctx.db, input.sellerId);
+      if (!profile) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Продавця не знайдено",
+        });
+      }
+      return profile;
+    }),
+
   register: protectedProcedure
     .input(
       z.object({

@@ -107,33 +107,53 @@ so that I can easily find and compare them later.
 
 ```typescript
 // src/server/db/schema/catalog.ts (or favorites.ts)
-import { pgTable, text, timestamp, uuid, uniqueIndex, index } from 'drizzle-orm/pg-core';
-import { users } from './users';
-import { masterFragrances } from './catalog';
+import {
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+import { users } from "./users";
+import { masterFragrances } from "./catalog";
 
-export const favorites = pgTable('favorites', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  fragranceId: text('fragrance_id').notNull().references(() => masterFragrances.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-}, (table) => ({
-  userFragranceUnique: uniqueIndex('idx_favorites_user_fragrance').on(table.userId, table.fragranceId),
-  userIdIdx: index('idx_favorites_user_id').on(table.userId),
-}));
+export const favorites = pgTable(
+  "favorites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    fragranceId: text("fragrance_id")
+      .notNull()
+      .references(() => masterFragrances.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    userFragranceUnique: uniqueIndex("idx_favorites_user_fragrance").on(
+      table.userId,
+      table.fragranceId
+    ),
+    userIdIdx: index("idx_favorites_user_id").on(table.userId),
+  })
+);
 ```
 
 ### Server Action Pattern
 
 ```typescript
 // src/app/(buyer)/favorites/actions.ts
-'use server';
+"use server";
 
-import { auth } from '@/server/auth';
-import { db } from '@/server/db';
-import { favorites } from '@/server/db/schema';
-import { and, eq } from 'drizzle-orm';
-import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
+import { auth } from "@/server/auth";
+import { db } from "@/server/db";
+import { favorites } from "@/server/db/schema";
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
 const toggleFavoriteSchema = z.object({
   fragranceId: z.string().uuid(),
@@ -148,18 +168,27 @@ export async function toggleFavorite(
 ): Promise<ActionResult<{ isFavorited: boolean }>> {
   const session = await auth();
   if (!session?.user?.id) {
-    return { success: false, error: { code: 'UNAUTHORIZED', message: 'Увійдіть для додавання в обране' } };
+    return {
+      success: false,
+      error: {
+        code: "UNAUTHORIZED",
+        message: "Увійдіть для додавання в обране",
+      },
+    };
   }
 
   const parsed = toggleFavoriteSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: { code: 'VALIDATION_ERROR', message: 'Невірний ID аромату' } };
+    return {
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Невірний ID аромату" },
+    };
   }
 
   const existing = await db.query.favorites.findFirst({
     where: and(
       eq(favorites.userId, session.user.id),
-      eq(favorites.fragranceId, parsed.data.fragranceId),
+      eq(favorites.fragranceId, parsed.data.fragranceId)
     ),
   });
 
@@ -168,10 +197,13 @@ export async function toggleFavorite(
     return { success: true, data: { isFavorited: false } };
   }
 
-  await db.insert(favorites).values({
-    userId: session.user.id,
-    fragranceId: parsed.data.fragranceId,
-  }).onConflictDoNothing();
+  await db
+    .insert(favorites)
+    .values({
+      userId: session.user.id,
+      fragranceId: parsed.data.fragranceId,
+    })
+    .onConflictDoNothing();
 
   return { success: true, data: { isFavorited: true } };
 }
@@ -245,10 +277,18 @@ export function FavoriteButton({ fragranceId, initialFavorited, isAuthenticated,
 ```css
 /* src/app/globals.css */
 @keyframes heart-bounce {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.3); }
-  60% { transform: scale(0.95); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.3);
+  }
+  60% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .animate-heart-bounce {

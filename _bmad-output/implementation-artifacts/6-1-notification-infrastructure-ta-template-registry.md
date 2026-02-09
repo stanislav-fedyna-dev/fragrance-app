@@ -34,21 +34,33 @@ so that buyers and sellers receive timely, consistent notifications about their 
   - [ ] Define `notificationStatusEnum` pgEnum: `pending`, `sent`, `failed`
   - [ ] Define `notification_logs` table:
     ```typescript
-    export const notificationLogs = pgTable('notification_logs', {
-      id: uuid('id').defaultRandom().primaryKey(),
-      recipientId: uuid('recipient_id').notNull().references(() => users.id),
-      channel: notificationChannelEnum('channel').notNull(),
-      templateKey: text('template_key').notNull(),
-      data: jsonb('data').notNull().$type<Record<string, unknown>>(),
-      status: notificationStatusEnum('status').notNull().default('pending'),
-      error: text('error'),
-      createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-      sentAt: timestamp('sent_at', { withTimezone: true }),
-    }, (table) => ({
-      recipientIdx: index('notification_logs_recipient_id_idx').on(table.recipientId),
-      statusIdx: index('notification_logs_status_idx').on(table.status),
-      templateKeyIdx: index('notification_logs_template_key_idx').on(table.templateKey),
-    }));
+    export const notificationLogs = pgTable(
+      "notification_logs",
+      {
+        id: uuid("id").defaultRandom().primaryKey(),
+        recipientId: uuid("recipient_id")
+          .notNull()
+          .references(() => users.id),
+        channel: notificationChannelEnum("channel").notNull(),
+        templateKey: text("template_key").notNull(),
+        data: jsonb("data").notNull().$type<Record<string, unknown>>(),
+        status: notificationStatusEnum("status").notNull().default("pending"),
+        error: text("error"),
+        createdAt: timestamp("created_at", { withTimezone: true })
+          .defaultNow()
+          .notNull(),
+        sentAt: timestamp("sent_at", { withTimezone: true }),
+      },
+      (table) => ({
+        recipientIdx: index("notification_logs_recipient_id_idx").on(
+          table.recipientId
+        ),
+        statusIdx: index("notification_logs_status_idx").on(table.status),
+        templateKeyIdx: index("notification_logs_template_key_idx").on(
+          table.templateKey
+        ),
+      })
+    );
     ```
   - [ ] Export from schema barrel `src/server/db/schema/index.ts`
   - [ ] Run `pnpm drizzle-kit generate` and `pnpm drizzle-kit migrate`
@@ -57,6 +69,7 @@ so that buyers and sellers receive timely, consistent notifications about their 
   - [ ] Create `src/server/services/templates.ts`
   - [ ] Define `TemplateNotFoundError` extending `Error`
   - [ ] Define `TemplateDefinition` type:
+
     ```typescript
     export interface TemplateDefinition {
       email?: (data: Record<string, unknown>) => React.ReactElement;
@@ -65,6 +78,7 @@ so that buyers and sellers receive timely, consistent notifications about their 
 
     export const templateRegistry: Record<string, TemplateDefinition> = {};
     ```
+
   - [ ] Implement `getTemplate(templateKey, channel)` → returns render function or throws `TemplateNotFoundError`
   - [ ] Register initial templates (empty stubs, populated in Stories 6.2 and 6.3):
     - `order-created-seller`
@@ -78,14 +92,15 @@ so that buyers and sellers receive timely, consistent notifications about their 
 - [ ] **Task 3: Notification Service** (AC: #2)
   - [ ] Create `src/server/services/notification.ts`
   - [ ] Implement `sendNotification()`:
+
     ```typescript
-    import { db } from '~/server/db';
-    import { notificationLogs } from '~/server/db/schema';
-    import { notificationsQueue } from '~/server/jobs/queues';
+    import { db } from "~/server/db";
+    import { notificationLogs } from "~/server/db/schema";
+    import { notificationsQueue } from "~/server/jobs/queues";
 
     export interface SendNotificationParams {
       recipientId: string;
-      channel: 'email' | 'telegram';
+      channel: "email" | "telegram";
       templateKey: string;
       data: Record<string, unknown>;
     }
@@ -98,11 +113,11 @@ so that buyers and sellers receive timely, consistent notifications about their 
           channel: params.channel,
           templateKey: params.templateKey,
           data: params.data,
-          status: 'pending',
+          status: "pending",
         })
         .returning();
 
-      await notificationsQueue.add('send-notification', {
+      await notificationsQueue.add("send-notification", {
         logId: log.id,
         templateKey: params.templateKey,
         recipientId: params.recipientId,
@@ -113,20 +128,21 @@ so that buyers and sellers receive timely, consistent notifications about their 
       return log;
     }
     ```
+
   - [ ] Add Zod schema for `SendNotificationParams` validation
 
 - [ ] **Task 4: Notifications BullMQ Queue** (AC: #8)
   - [ ] Add to `src/server/jobs/queues.ts`:
     ```typescript
-    export const notificationsQueue = new Queue('notifications', {
+    export const notificationsQueue = new Queue("notifications", {
       connection: redis,
-      prefix: 'notif',
+      prefix: "notif",
       defaultJobOptions: {
         removeOnComplete: { count: 1000 },
         removeOnFail: { count: 5000 },
         attempts: 3,
         backoff: {
-          type: 'custom',
+          type: "custom",
         },
       },
     });
@@ -145,43 +161,48 @@ so that buyers and sellers receive timely, consistent notifications about their 
 - [ ] **Task 5: Notification Worker** (AC: #4, #5, #6)
   - [ ] Create `src/server/jobs/notification.worker.ts`
   - [ ] Worker processes `send-notification` jobs:
+
     ```typescript
-    import { Worker } from 'bullmq';
-    import { redis } from '~/server/lib/redis';
-    import { getTemplate } from '~/server/services/templates';
-    import { sendEmail } from '~/server/lib/resend';
-    import { sendTelegramMessage } from '~/server/lib/telegram';
-    import { db } from '~/server/db';
-    import { notificationLogs } from '~/server/db/schema';
-    import { eq } from 'drizzle-orm';
-    import * as Sentry from '@sentry/nextjs';
+    import { Worker } from "bullmq";
+    import { redis } from "~/server/lib/redis";
+    import { getTemplate } from "~/server/services/templates";
+    import { sendEmail } from "~/server/lib/resend";
+    import { sendTelegramMessage } from "~/server/lib/telegram";
+    import { db } from "~/server/db";
+    import { notificationLogs } from "~/server/db/schema";
+    import { eq } from "drizzle-orm";
+    import * as Sentry from "@sentry/nextjs";
 
     const notificationWorker = new Worker(
-      'notifications',
+      "notifications",
       async (job) => {
         const { logId, templateKey, recipientId, channel, data } = job.data;
         const template = getTemplate(templateKey, channel);
 
-        if (channel === 'email') {
+        if (channel === "email") {
           const emailHtml = template(data); // React Email render
           const recipientEmail = await getRecipientEmail(recipientId);
-          await sendEmail({ to: recipientEmail, subject: data.subject, react: emailHtml });
-        } else if (channel === 'telegram') {
+          await sendEmail({
+            to: recipientEmail,
+            subject: data.subject,
+            react: emailHtml,
+          });
+        } else if (channel === "telegram") {
           const message = template(data); // plain text
           const chatId = await getRecipientTelegramChatId(recipientId);
-          if (!chatId) throw new Error('No telegram_chat_id for recipient');
+          if (!chatId) throw new Error("No telegram_chat_id for recipient");
           await sendTelegramMessage(chatId, message);
         }
 
         // Mark as sent
         await db
           .update(notificationLogs)
-          .set({ status: 'sent', sentAt: new Date() })
+          .set({ status: "sent", sentAt: new Date() })
           .where(eq(notificationLogs.id, logId));
       },
       {
         connection: redis,
-        prefix: 'notif',
+        prefix: "notif",
         concurrency: 5,
         settings: {
           backoffStrategy: (attemptsMade: number) => {
@@ -192,14 +213,16 @@ so that buyers and sellers receive timely, consistent notifications about their 
       }
     );
     ```
+
   - [ ] On job `failed` event (after all retries exhausted):
+
     ```typescript
-    notificationWorker.on('failed', async (job, err) => {
+    notificationWorker.on("failed", async (job, err) => {
       if (job && job.attemptsMade >= 3) {
         // Mark log as failed
         await db
           .update(notificationLogs)
-          .set({ status: 'failed', error: err.message })
+          .set({ status: "failed", error: err.message })
           .where(eq(notificationLogs.id, job.data.logId));
 
         // Sentry alert
@@ -208,10 +231,10 @@ so that buyers and sellers receive timely, consistent notifications about their 
         });
 
         // Telegram fallback → email
-        if (job.data.channel === 'telegram' && !job.data.data.isFallback) {
-          await notificationsQueue.add('send-notification', {
+        if (job.data.channel === "telegram" && !job.data.data.isFallback) {
+          await notificationsQueue.add("send-notification", {
             ...job.data,
-            channel: 'email',
+            channel: "email",
             data: { ...job.data.data, isFallback: true },
           });
         }
@@ -223,75 +246,78 @@ so that buyers and sellers receive timely, consistent notifications about their 
   - [ ] Create `src/server/events/handlers.ts`
   - [ ] Import `eventBus` from `src/server/events/bus.ts`
   - [ ] Register handlers:
+
     ```typescript
-    import { eventBus } from './bus';
-    import { sendNotification } from '~/server/services/notification';
-    import { db } from '~/server/db';
-    import { sellerProfiles } from '~/server/db/schema';
-    import { eq } from 'drizzle-orm';
+    import { eventBus } from "./bus";
+    import { sendNotification } from "~/server/services/notification";
+    import { db } from "~/server/db";
+    import { sellerProfiles } from "~/server/db/schema";
+    import { eq } from "drizzle-orm";
 
     export function registerNotificationHandlers() {
-      eventBus.on('order.created', async (data) => {
+      eventBus.on("order.created", async (data) => {
         const sellerProfile = await db.query.sellerProfiles.findFirst({
           where: eq(sellerProfiles.userId, data.sellerId),
         });
-        const channel = sellerProfile?.telegramChatId ? 'telegram' : 'email';
+        const channel = sellerProfile?.telegramChatId ? "telegram" : "email";
         await sendNotification({
           recipientId: data.sellerId,
           channel,
-          templateKey: 'order-created-seller',
+          templateKey: "order-created-seller",
           data: { orderId: data.orderId, ...data },
         });
       });
 
-      eventBus.on('order.confirmed', async (data) => {
+      eventBus.on("order.confirmed", async (data) => {
         await sendNotification({
           recipientId: data.buyerId,
-          channel: 'email',
-          templateKey: 'order-confirmed-buyer',
+          channel: "email",
+          templateKey: "order-confirmed-buyer",
           data,
         });
       });
 
-      eventBus.on('order.shipped', async (data) => {
+      eventBus.on("order.shipped", async (data) => {
         await sendNotification({
           recipientId: data.buyerId,
-          channel: 'email',
-          templateKey: 'order-shipped-buyer',
+          channel: "email",
+          templateKey: "order-shipped-buyer",
           data,
         });
       });
 
-      eventBus.on('order.delivered', async (data) => {
+      eventBus.on("order.delivered", async (data) => {
         await sendNotification({
           recipientId: data.buyerId,
-          channel: 'email',
-          templateKey: 'order-delivered-buyer',
+          channel: "email",
+          templateKey: "order-delivered-buyer",
           data,
         });
       });
 
-      eventBus.on('dispute.opened', async (data) => {
+      eventBus.on("dispute.opened", async (data) => {
         const sellerProfile = await db.query.sellerProfiles.findFirst({
           where: eq(sellerProfiles.userId, data.sellerId),
         });
-        const channel = sellerProfile?.telegramChatId ? 'telegram' : 'email';
+        const channel = sellerProfile?.telegramChatId ? "telegram" : "email";
         await sendNotification({
           recipientId: data.sellerId,
           channel,
-          templateKey: 'dispute-opened-seller',
+          templateKey: "dispute-opened-seller",
           data,
         });
       });
     }
     ```
+
   - [ ] Call `registerNotificationHandlers()` during server bootstrap (e.g. in `src/server/init.ts` or `instrumentation.ts`)
 
 - [ ] **Task 7: Extend Event Bus Types** (AC: #3)
   - [ ] Update `src/server/events/types.ts` to include all notification-relevant events:
+
     ```typescript
     export interface OrderEvents {
-      'order.created': {
+      "order.created": {
         orderId: string;
         buyerId: string;
         sellerId: string;
@@ -301,20 +327,38 @@ so that buyers and sellers receive timely, consistent notifications about their 
         buyerCity: string;
         npDepartment: string;
       };
-      'order.confirmed': { orderId: string; sellerId: string; buyerId: string };
-      'order.shipped': { orderId: string; buyerId: string; trackingNumber: string };
-      'order.delivered': { orderId: string; buyerId: string; npDepartment: string };
-      'order.completed': { orderId: string; buyerId: string; sellerId: string; sellerName: string };
-      'order.cancelled': { orderId: string; reason: string };
-      'order.rejected': { orderId: string; buyerId: string; sellerId: string };
+      "order.confirmed": { orderId: string; sellerId: string; buyerId: string };
+      "order.shipped": {
+        orderId: string;
+        buyerId: string;
+        trackingNumber: string;
+      };
+      "order.delivered": {
+        orderId: string;
+        buyerId: string;
+        npDepartment: string;
+      };
+      "order.completed": {
+        orderId: string;
+        buyerId: string;
+        sellerId: string;
+        sellerName: string;
+      };
+      "order.cancelled": { orderId: string; reason: string };
+      "order.rejected": { orderId: string; buyerId: string; sellerId: string };
     }
 
     export interface ReviewEvents {
-      'review.created': { reviewId: string; orderId: string; sellerId: string; rating: number };
+      "review.created": {
+        reviewId: string;
+        orderId: string;
+        sellerId: string;
+        rating: number;
+      };
     }
 
     export interface DisputeEvents {
-      'dispute.opened': {
+      "dispute.opened": {
         disputeId: string;
         orderId: string;
         sellerId: string;
@@ -322,15 +366,19 @@ so that buyers and sellers receive timely, consistent notifications about their 
       };
     }
 
-    export type AppEvents = OrderEvents & PaymentEvents & ReviewEvents & DisputeEvents;
+    export type AppEvents = OrderEvents &
+      PaymentEvents &
+      ReviewEvents &
+      DisputeEvents;
     ```
 
 - [ ] **Task 8: Resend Email Client** (AC: #4)
   - [ ] Create `src/server/lib/resend.ts`:
+
     ```typescript
-    import { Resend } from 'resend';
-    import { render } from '@react-email/render';
-    import type { ReactElement } from 'react';
+    import { Resend } from "resend";
+    import { render } from "@react-email/render";
+    import type { ReactElement } from "react";
 
     const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -342,7 +390,7 @@ so that buyers and sellers receive timely, consistent notifications about their 
 
     export async function sendEmail({ to, subject, react }: SendEmailParams) {
       const { error } = await resend.emails.send({
-        from: 'ScentMarket <noreply@scentmarket.ua>',
+        from: "ScentMarket <noreply@scentmarket.ua>",
         to,
         subject,
         react,
@@ -353,6 +401,7 @@ so that buyers and sellers receive timely, consistent notifications about their 
       }
     }
     ```
+
   - [ ] Add `RESEND_API_KEY` to `.env.example`
 
 - [ ] **Task 9: Helper Utilities** (AC: #4, #5)
@@ -407,7 +456,7 @@ Internal Event Bus (in-process)
 
 ```typescript
 // src/server/services/templates.ts
-import type { ReactElement } from 'react';
+import type { ReactElement } from "react";
 
 export interface TemplateDefinition {
   email?: (data: Record<string, unknown>) => ReactElement;
@@ -417,7 +466,7 @@ export interface TemplateDefinition {
 export class TemplateNotFoundError extends Error {
   constructor(templateKey: string, channel: string) {
     super(`Template "${templateKey}" not found for channel "${channel}"`);
-    this.name = 'TemplateNotFoundError';
+    this.name = "TemplateNotFoundError";
   }
 }
 
@@ -429,8 +478,8 @@ export function registerTemplate(key: string, definition: TemplateDefinition) {
 
 export function getTemplate(
   templateKey: string,
-  channel: 'email' | 'telegram'
-): ((data: Record<string, unknown>) => ReactElement | string) {
+  channel: "email" | "telegram"
+): (data: Record<string, unknown>) => ReactElement | string {
   const definition = templateRegistry[templateKey];
   if (!definition) throw new TemplateNotFoundError(templateKey, channel);
 
@@ -445,18 +494,18 @@ export function getTemplate(
 
 ```typescript
 // CORRECT: Check attemptsMade in failed handler
-notificationWorker.on('failed', async (job, err) => {
+notificationWorker.on("failed", async (job, err) => {
   if (!job) return;
 
   // Only mark as final failure after ALL retries exhausted
   if (job.attemptsMade >= 3) {
     await db
       .update(notificationLogs)
-      .set({ status: 'failed', error: err.message })
+      .set({ status: "failed", error: err.message })
       .where(eq(notificationLogs.id, job.data.logId));
 
     Sentry.captureException(err, {
-      tags: { service: 'notification', channel: job.data.channel },
+      tags: { service: "notification", channel: job.data.channel },
       extra: { jobData: job.data, attempts: job.attemptsMade },
     });
   }
@@ -469,13 +518,13 @@ notificationWorker.on('failed', async (job, err) => {
 
 ```typescript
 // In worker failed handler
-if (job.data.channel === 'telegram' && !job.data.data.isFallback) {
+if (job.data.channel === "telegram" && !job.data.data.isFallback) {
   // Queue email fallback
-  await notificationsQueue.add('send-notification', {
+  await notificationsQueue.add("send-notification", {
     logId: newLogId, // create a NEW log record for fallback
     templateKey: job.data.templateKey,
     recipientId: job.data.recipientId,
-    channel: 'email',
+    channel: "email",
     data: { ...job.data.data, isFallback: true },
   });
 }
@@ -525,10 +574,13 @@ src/server/lib/resend.ts                  — Resend email client
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

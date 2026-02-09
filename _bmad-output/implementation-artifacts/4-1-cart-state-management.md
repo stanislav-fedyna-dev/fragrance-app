@@ -120,19 +120,19 @@ so that I can review my choices before purchasing.
 
 ```typescript
 // src/stores/cart.ts
-import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
 
 export type CartItem = {
   listingId: string;
   sellerId: string;
   fragranceName: string;
   brand: string;
-  price: number;        // kopiykas
+  price: number; // kopiykas
   quantity: number;
-  maxQuantity: number;   // stock limit
+  maxQuantity: number; // stock limit
   volumeMl: number;
-  type: 'bottle' | 'decant' | 'miniature';
+  type: "bottle" | "decant" | "miniature";
   sellerName: string;
   imageUrl: string;
 };
@@ -146,7 +146,9 @@ type SellerGroup = {
 
 type CartState = {
   items: CartItem[];
-  addItem: (item: Omit<CartItem, 'quantity'> & { quantity?: number }) => { capped: boolean };
+  addItem: (item: Omit<CartItem, "quantity"> & { quantity?: number }) => {
+    capped: boolean;
+  };
   removeItem: (listingId: string) => void;
   updateQuantity: (listingId: string, quantity: number) => { capped: boolean };
   clearCart: () => void;
@@ -166,12 +168,19 @@ export const useCartStore = create<CartState>()(
         const capped = cappedQty < quantity;
 
         set((state) => {
-          const existing = state.items.find((i) => i.listingId === newItem.listingId);
+          const existing = state.items.find(
+            (i) => i.listingId === newItem.listingId
+          );
           if (existing) {
-            const newQty = Math.min(existing.quantity + cappedQty, newItem.maxQuantity);
+            const newQty = Math.min(
+              existing.quantity + cappedQty,
+              newItem.maxQuantity
+            );
             return {
               items: state.items.map((i) =>
-                i.listingId === newItem.listingId ? { ...i, quantity: newQty } : i
+                i.listingId === newItem.listingId
+                  ? { ...i, quantity: newQty }
+                  : i
               ),
             };
           }
@@ -213,7 +222,10 @@ export const useCartStore = create<CartState>()(
       clearCart: () => set({ items: [] }),
 
       getTotal: () => {
-        return get().items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        return get().items.reduce(
+          (sum, item) => sum + item.price * item.quantity,
+          0
+        );
       },
 
       getItemCount: () => {
@@ -242,7 +254,7 @@ export const useCartStore = create<CartState>()(
       },
     }),
     {
-      name: 'fragrance-cart',
+      name: "fragrance-cart",
       storage: createJSONStorage(() => localStorage),
       // skipHydration: true, // Enable if using manual hydration
     }
@@ -254,10 +266,10 @@ export const useCartStore = create<CartState>()(
 
 ```typescript
 // src/hooks/useCart.ts
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useCartStore } from '@/stores/cart';
+import { useEffect, useState } from "react";
+import { useCartStore } from "@/stores/cart";
 
 export function useCart() {
   const [isHydrated, setIsHydrated] = useState(false);
@@ -305,7 +317,7 @@ function handleBuyNow(listing: SellerOffer) {
     if (capped) {
       toast.warning(`Доступно лише ${listing.quantity} шт.`);
     } else {
-      toast.success('Додано в кошик');
+      toast.success("Додано в кошик");
     }
   }
 }

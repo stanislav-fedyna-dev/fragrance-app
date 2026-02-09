@@ -36,12 +36,16 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] Create `src/server/db/schema/warnings.ts`
   - [ ] Define `warnings` table:
     ```typescript
-    export const warnings = pgTable('warnings', {
-      id: uuid('id').defaultRandom().primaryKey(),
-      userId: uuid('user_id').notNull().references(() => users.id),
-      reason: text('reason').notNull(),
-      createdBy: uuid('created_by').notNull().references(() => users.id),
-      createdAt: timestamp('created_at').defaultNow().notNull(),
+    export const warnings = pgTable("warnings", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      userId: uuid("user_id")
+        .notNull()
+        .references(() => users.id),
+      reason: text("reason").notNull(),
+      createdBy: uuid("created_by")
+        .notNull()
+        .references(() => users.id),
+      createdAt: timestamp("created_at").defaultNow().notNull(),
     });
     ```
   - [ ] Define relations: warning → user, warning → createdBy (admin)
@@ -97,6 +101,7 @@ so that I can monitor platform health and take action on problematic users effic
 - [ ] **Task 4: Dashboard Stats tRPC Endpoint** (AC: #1)
   - [ ] Create `src/server/api/routers/admin/dashboard.ts`
   - [ ] `admin.dashboard.getStats` query:
+
     ```typescript
     getStats: adminProcedure.query(async ({ ctx }) => {
       const now = new Date();
@@ -104,24 +109,44 @@ so that I can monitor platform health and take action on problematic users effic
       const weekStart = startOfWeek(now, { weekStartsOn: 1 });
       const monthStart = startOfMonth(now);
 
-      const [ordersToday, ordersWeek, ordersMonth, gmv, activeDisputes, pendingVerifications] =
-        await Promise.all([
-          db.select({ count: count() }).from(orders)
-            .where(gte(orders.createdAt, todayStart)),
-          db.select({ count: count() }).from(orders)
-            .where(gte(orders.createdAt, weekStart)),
-          db.select({ count: count() }).from(orders)
-            .where(gte(orders.createdAt, monthStart)),
-          db.select({ total: sum(orders.totalAmount) }).from(orders)
-            .where(and(
+      const [
+        ordersToday,
+        ordersWeek,
+        ordersMonth,
+        gmv,
+        activeDisputes,
+        pendingVerifications,
+      ] = await Promise.all([
+        db
+          .select({ count: count() })
+          .from(orders)
+          .where(gte(orders.createdAt, todayStart)),
+        db
+          .select({ count: count() })
+          .from(orders)
+          .where(gte(orders.createdAt, weekStart)),
+        db
+          .select({ count: count() })
+          .from(orders)
+          .where(gte(orders.createdAt, monthStart)),
+        db
+          .select({ total: sum(orders.totalAmount) })
+          .from(orders)
+          .where(
+            and(
               gte(orders.createdAt, monthStart),
-              inArray(orders.status, ['completed', 'delivered', 'shipped']),
-            )),
-          db.select({ count: count() }).from(disputes)
-            .where(inArray(disputes.status, ['open', 'escalated'])),
-          db.select({ count: count() }).from(sellerProfiles)
-            .where(eq(sellerProfiles.verificationStatus, 'pending')),
-        ]);
+              inArray(orders.status, ["completed", "delivered", "shipped"])
+            )
+          ),
+        db
+          .select({ count: count() })
+          .from(disputes)
+          .where(inArray(disputes.status, ["open", "escalated"])),
+        db
+          .select({ count: count() })
+          .from(sellerProfiles)
+          .where(eq(sellerProfiles.verificationStatus, "pending")),
+      ]);
 
       return {
         ordersToday: ordersToday[0]?.count ?? 0,
@@ -131,7 +156,7 @@ so that I can monitor platform health and take action on problematic users effic
         activeDisputes: activeDisputes[0]?.count ?? 0,
         pendingVerifications: pendingVerifications[0]?.count ?? 0,
       };
-    })
+    });
     ```
 
 - [ ] **Task 5: Users List Page** (AC: #2, #3, #10)
@@ -145,22 +170,24 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] tRPC query `admin.users.getList`:
     ```typescript
     getList: adminProcedure
-      .input(z.object({
-        search: z.string().optional(),
-        role: z.enum(['all', 'buyer', 'seller', 'admin']).default('all'),
-        status: z.enum(['all', 'active', 'blocked']).default('all'),
-        dateFrom: z.date().optional(),
-        dateTo: z.date().optional(),
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          search: z.string().optional(),
+          role: z.enum(["all", "buyer", "seller", "admin"]).default("all"),
+          status: z.enum(["all", "active", "blocked"]).default("all"),
+          dateFrom: z.date().optional(),
+          dateTo: z.date().optional(),
+          page: z.number().int().positive().default(1),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Build dynamic where conditions
         // Search: ilike on name or email
         // Filter by role, status, date range
         // Paginate with offset (page-based for admin tables)
         // Return { users, totalCount, totalPages }
-      })
+      });
     ```
   - [ ] Table component using shadcn Table:
     - Columns: Ім'я, Email, Роль, Статус, Дата реєстрації, Останній вхід
@@ -190,15 +217,17 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] tRPC mutation `admin.users.issueWarning`:
     ```typescript
     issueWarning: adminProcedure
-      .input(z.object({
-        userId: z.string().uuid(),
-        reason: z.string().min(10).max(1000),
-      }))
+      .input(
+        z.object({
+          userId: z.string().uuid(),
+          reason: z.string().min(10).max(1000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Create warnings record
         // 2. Send Telegram to user: "⚠️ Ви отримали попередження: {reason}"
         // 3. Check warning count — if >= 3, return { suggestBlock: true }
-      })
+      });
     ```
   - [ ] Warnings list in profile tab: table of past warnings (date, reason, issued by)
   - [ ] Auto-block suggestion banner (AC: #6):
@@ -222,10 +251,12 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] tRPC mutation `admin.users.block`:
     ```typescript
     block: adminProcedure
-      .input(z.object({
-        userId: z.string().uuid(),
-        reason: z.string().min(10).max(1000),
-      }))
+      .input(
+        z.object({
+          userId: z.string().uuid(),
+          reason: z.string().min(10).max(1000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Update user status to 'blocked'
         // 2. Invalidate sessions: delete from Redis/sessions table
@@ -234,7 +265,7 @@ so that I can monitor platform health and take action on problematic users effic
         // 3. Hide seller listings: UPDATE listings SET is_active = false WHERE seller_id = userId
         // 4. Log action in audit trail
         // 5. Telegram to user: "🚫 Ваш акаунт заблоковано. Причина: {reason}"
-      })
+      });
     ```
   - [ ] "Розблокувати" → confirmation → `admin.users.unblock`:
     - Status → `active`
@@ -243,10 +274,10 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] Blocked user middleware check:
     ```typescript
     // In auth middleware or session validation
-    if (user.status === 'blocked') {
+    if (user.status === "blocked") {
       throw new TRPCError({
-        code: 'FORBIDDEN',
-        message: 'Ваш акаунт заблоковано',
+        code: "FORBIDDEN",
+        message: "Ваш акаунт заблоковано",
       });
     }
     ```
@@ -257,16 +288,18 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] tRPC mutation `admin.users.changeRole`:
     ```typescript
     changeRole: adminProcedure
-      .input(z.object({
-        userId: z.string().uuid(),
-        newRole: z.enum(['buyer', 'seller', 'admin']),
-      }))
+      .input(
+        z.object({
+          userId: z.string().uuid(),
+          newRole: z.enum(["buyer", "seller", "admin"]),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Verify admin is not changing their own role
         // 2. Update user role
         // 3. Log in audit trail: { action: 'role_change', from, to, by }
         // 4. Invalidate user session to force re-auth with new role
-      })
+      });
     ```
   - [ ] Cannot change own role (prevent admin self-demotion)
 
@@ -283,8 +316,11 @@ so that I can monitor platform health and take action on problematic users effic
   - [ ] Create `adminProcedure` if not exists:
     ```typescript
     export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
-      if (ctx.session.user.role !== 'admin') {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access required' });
+      if (ctx.session.user.role !== "admin") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Admin access required",
+        });
       }
       return next({ ctx });
     });
@@ -349,7 +385,7 @@ export function KpiCard({ title, value, icon: Icon, variant = 'default' }: KpiCa
 
 ```typescript
 // src/hooks/useDebounce.ts
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 
 export function useDebounce<T>(value: T, delay: number = 300): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -363,7 +399,7 @@ export function useDebounce<T>(value: T, delay: number = 300): T {
 }
 
 // Usage in users page
-const [search, setSearch] = useState('');
+const [search, setSearch] = useState("");
 const debouncedSearch = useDebounce(search, 300);
 
 const { data } = trpc.admin.users.getList.useQuery({
@@ -418,7 +454,7 @@ async function invalidateUserSessions(userId: string) {
       </TableBody>
     </Table>
   </div>
-  
+
   {/* Mobile cards */}
   <div className="md:hidden space-y-3">
     {users.map((user) => (
@@ -486,10 +522,13 @@ src/hooks/useDebounce.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

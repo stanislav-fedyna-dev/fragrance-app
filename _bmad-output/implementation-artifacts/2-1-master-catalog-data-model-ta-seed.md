@@ -133,65 +133,94 @@ so that sellers can list products against a standardized catalog from day one.
 
 ```typescript
 // src/server/db/schema/catalog.ts
-import { pgTable, uuid, text, integer, timestamp, pgEnum, index } from 'drizzle-orm/pg-core'
-import { relations, sql } from 'drizzle-orm'
-import { users } from './users'
+import {
+  pgTable,
+  uuid,
+  text,
+  integer,
+  timestamp,
+  pgEnum,
+  index,
+} from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import { users } from "./users";
 
-export const concentration = pgEnum('concentration', ['edt', 'edp', 'parfum', 'cologne', 'eau_fraiche'])
-export const gender = pgEnum('gender', ['masculine', 'feminine', 'unisex'])
-export const noteType = pgEnum('note_type', ['top', 'heart', 'base'])
-export const requestStatus = pgEnum('request_status', ['pending', 'approved', 'rejected'])
+export const concentration = pgEnum("concentration", [
+  "edt",
+  "edp",
+  "parfum",
+  "cologne",
+  "eau_fraiche",
+]);
+export const gender = pgEnum("gender", ["masculine", "feminine", "unisex"]);
+export const noteType = pgEnum("note_type", ["top", "heart", "base"]);
+export const requestStatus = pgEnum("request_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
 
-export const masterFragrances = pgTable('master_fragrances', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').notNull(),
-  brand: text('brand').notNull(),
-  slug: text('slug').notNull().unique(),
-  concentration: concentration('concentration').notNull(),
-  gender: gender('gender').notNull(),
-  year: integer('year'),
-  perfumer: text('perfumer'),
-  description: text('description'),
-  imageUrl: text('image_url'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-}, (table) => ({
-  // GIN index for full-text search
-  ftsIdx: index('idx_fragrances_fts').using(
-    'gin',
-    sql`to_tsvector('simple', ${table.name} || ' ' || ${table.brand})`
-  ),
-}))
+export const masterFragrances = pgTable(
+  "master_fragrances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    brand: text("brand").notNull(),
+    slug: text("slug").notNull().unique(),
+    concentration: concentration("concentration").notNull(),
+    gender: gender("gender").notNull(),
+    year: integer("year"),
+    perfumer: text("perfumer"),
+    description: text("description"),
+    imageUrl: text("image_url"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    // GIN index for full-text search
+    ftsIdx: index("idx_fragrances_fts").using(
+      "gin",
+      sql`to_tsvector('simple', ${table.name} || ' ' || ${table.brand})`
+    ),
+  })
+);
 
-export const fragranceNotes = pgTable('fragrance_notes', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  fragranceId: uuid('fragrance_id').notNull().references(() => masterFragrances.id, { onDelete: 'cascade' }),
-  type: noteType('type').notNull(),
-  name: text('name').notNull(),
-})
+export const fragranceNotes = pgTable("fragrance_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fragranceId: uuid("fragrance_id")
+    .notNull()
+    .references(() => masterFragrances.id, { onDelete: "cascade" }),
+  type: noteType("type").notNull(),
+  name: text("name").notNull(),
+});
 
-export const fragranceRequests = pgTable('fragrance_requests', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  fragranceName: text('fragrance_name').notNull(),
-  brand: text('brand').notNull(),
-  concentration: concentration('concentration'),
-  requesterSellerId: uuid('requester_seller_id').notNull().references(() => users.id),
-  status: requestStatus('status').notNull().default('pending'),
-  adminNote: text('admin_note'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-})
+export const fragranceRequests = pgTable("fragrance_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fragranceName: text("fragrance_name").notNull(),
+  brand: text("brand").notNull(),
+  concentration: concentration("concentration"),
+  requesterSellerId: uuid("requester_seller_id")
+    .notNull()
+    .references(() => users.id),
+  status: requestStatus("status").notNull().default("pending"),
+  adminNote: text("admin_note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
 // Relations
-export const masterFragrancesRelations = relations(masterFragrances, ({ many }) => ({
-  notes: many(fragranceNotes),
-}))
+export const masterFragrancesRelations = relations(
+  masterFragrances,
+  ({ many }) => ({
+    notes: many(fragranceNotes),
+  })
+);
 
 export const fragranceNotesRelations = relations(fragranceNotes, ({ one }) => ({
   fragrance: one(masterFragrances, {
     fields: [fragranceNotes.fragranceId],
     references: [masterFragrances.id],
   }),
-}))
+}));
 ```
 
 ### pg_trgm + FTS Custom SQL
@@ -216,22 +245,28 @@ The GIN tsvector index is defined in the Drizzle schema itself (see above). The 
 
 ```typescript
 // Example: search using FTS + pg_trgm
-import { sql } from 'drizzle-orm'
+import { sql } from "drizzle-orm";
 
 // Full-text search (exact words)
-const ftsResults = await db.select()
+const ftsResults = await db
+  .select()
   .from(masterFragrances)
-  .where(sql`to_tsvector('simple', ${masterFragrances.name} || ' ' || ${masterFragrances.brand})
-    @@ plainto_tsquery('simple', ${searchTerm})`)
-  .limit(20)
+  .where(
+    sql`to_tsvector('simple', ${masterFragrances.name} || ' ' || ${masterFragrances.brand})
+    @@ plainto_tsquery('simple', ${searchTerm})`
+  )
+  .limit(20);
 
 // Fuzzy search (typo-tolerant, trigram similarity)
-const fuzzyResults = await db.select()
+const fuzzyResults = await db
+  .select()
   .from(masterFragrances)
-  .where(sql`similarity(${masterFragrances.name}, ${searchTerm}) > 0.3
-    OR similarity(${masterFragrances.brand}, ${searchTerm}) > 0.3`)
+  .where(
+    sql`similarity(${masterFragrances.name}, ${searchTerm}) > 0.3
+    OR similarity(${masterFragrances.brand}, ${searchTerm}) > 0.3`
+  )
   .orderBy(sql`similarity(${masterFragrances.name}, ${searchTerm}) DESC`)
-  .limit(20)
+  .limit(20);
 ```
 
 ### Slug Generation
@@ -239,27 +274,55 @@ const fuzzyResults = await db.select()
 ```typescript
 // src/lib/slug.ts
 const UA_TO_LATIN: Record<string, string> = {
-  'а': 'a', 'б': 'b', 'в': 'v', 'г': 'h', 'ґ': 'g', 'д': 'd', 'е': 'e',
-  'є': 'ye', 'ж': 'zh', 'з': 'z', 'и': 'y', 'і': 'i', 'ї': 'yi', 'й': 'j',
-  'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r',
-  'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch',
-  'ш': 'sh', 'щ': 'shch', 'ь': '', 'ю': 'yu', 'я': 'ya',
-}
+  а: "a",
+  б: "b",
+  в: "v",
+  г: "h",
+  ґ: "g",
+  д: "d",
+  е: "e",
+  є: "ye",
+  ж: "zh",
+  з: "z",
+  и: "y",
+  і: "i",
+  ї: "yi",
+  й: "j",
+  к: "k",
+  л: "l",
+  м: "m",
+  н: "n",
+  о: "o",
+  п: "p",
+  р: "r",
+  с: "s",
+  т: "t",
+  у: "u",
+  ф: "f",
+  х: "kh",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "shch",
+  ь: "",
+  ю: "yu",
+  я: "ya",
+};
 
 export function generateFragranceSlug(
   brand: string,
   name: string,
   concentration: string
 ): string {
-  const raw = `${brand} ${name} ${concentration}`
+  const raw = `${brand} ${name} ${concentration}`;
   return raw
     .toLowerCase()
-    .split('')
-    .map(char => UA_TO_LATIN[char] ?? char)
-    .join('')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .replace(/-{2,}/g, '-')
+    .split("")
+    .map((char) => UA_TO_LATIN[char] ?? char)
+    .join("")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
 }
 ```
 
@@ -270,20 +333,20 @@ export function generateFragranceSlug(
 
 /** Format kopiykas to display price: 285000 → "2 850 ₴" */
 export function formatPrice(kopiykas: number): string {
-  const uah = Math.floor(kopiykas / 100)
-  return `${uah.toLocaleString('uk-UA')} ₴`
+  const uah = Math.floor(kopiykas / 100);
+  return `${uah.toLocaleString("uk-UA")} ₴`;
 }
 
 /** Format price per ml: (28000, 10) → "28.00 ₴/мл" */
 export function formatPricePerMl(kopiykas: number, volumeMl: number): string {
-  if (volumeMl <= 0) return '—'
-  const pricePerMl = kopiykas / 100 / volumeMl
-  return `${pricePerMl.toFixed(2)} ₴/мл`
+  if (volumeMl <= 0) return "—";
+  const pricePerMl = kopiykas / 100 / volumeMl;
+  return `${pricePerMl.toFixed(2)} ₴/мл`;
 }
 
 /** Convert kopiykas to currency number: 285000 → 2850 */
 export function kopiykasToCurrency(kopiykas: number): number {
-  return kopiykas / 100
+  return kopiykas / 100;
 }
 ```
 
@@ -291,85 +354,97 @@ export function kopiykasToCurrency(kopiykas: number): number {
 
 ```typescript
 // scripts/seed.ts
-import { db } from '../src/server/db'
-import { masterFragrances, fragranceNotes } from '../src/server/db/schema/catalog'
-import { users } from '../src/server/db/schema/users'
-import { generateFragranceSlug } from '../src/lib/slug'
-import { hash } from 'bcryptjs'
-import { sql } from 'drizzle-orm'
+import { db } from "../src/server/db";
+import {
+  masterFragrances,
+  fragranceNotes,
+} from "../src/server/db/schema/catalog";
+import { users } from "../src/server/db/schema/users";
+import { generateFragranceSlug } from "../src/lib/slug";
+import { hash } from "bcryptjs";
+import { sql } from "drizzle-orm";
 
 interface SeedFragrance {
-  name: string
-  brand: string
-  concentration: 'edt' | 'edp' | 'parfum' | 'cologne' | 'eau_fraiche'
-  gender: 'masculine' | 'feminine' | 'unisex'
-  year?: number
-  perfumer?: string
-  description?: string
-  notes: { type: 'top' | 'heart' | 'base'; name: string }[]
+  name: string;
+  brand: string;
+  concentration: "edt" | "edp" | "parfum" | "cologne" | "eau_fraiche";
+  gender: "masculine" | "feminine" | "unisex";
+  year?: number;
+  perfumer?: string;
+  description?: string;
+  notes: { type: "top" | "heart" | "base"; name: string }[];
 }
 
 async function main() {
-  console.log('🌱 Starting seed...')
+  console.log("🌱 Starting seed...");
 
   // Enable pg_trgm
-  await db.execute(sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`)
+  await db.execute(sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`);
 
   // Create trigram indexes
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS idx_fragrances_name_trgm
       ON master_fragrances USING gin(name gin_trgm_ops)
-  `)
+  `);
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS idx_fragrances_brand_trgm
       ON master_fragrances USING gin(brand gin_trgm_ops)
-  `)
+  `);
 
   // Seed admin user
-  const adminPasswordHash = await hash('admin123456', 12)
-  await db.insert(users).values({
-    name: 'Admin',
-    email: 'admin@fragrance.ua',
-    role: 'admin',
-    passwordHash: adminPasswordHash,
-  }).onConflictDoNothing({ target: users.email })
+  const adminPasswordHash = await hash("admin123456", 12);
+  await db
+    .insert(users)
+    .values({
+      name: "Admin",
+      email: "admin@fragrance.ua",
+      role: "admin",
+      passwordHash: adminPasswordHash,
+    })
+    .onConflictDoNothing({ target: users.email });
 
   // Seed fragrances
-  const fragrances: SeedFragrance[] = getSeedData() // 500+ items
-  let insertedCount = 0
+  const fragrances: SeedFragrance[] = getSeedData(); // 500+ items
+  let insertedCount = 0;
 
   for (const f of fragrances) {
-    const slug = generateFragranceSlug(f.brand, f.name, f.concentration)
+    const slug = generateFragranceSlug(f.brand, f.name, f.concentration);
 
-    const [inserted] = await db.insert(masterFragrances).values({
-      name: f.name,
-      brand: f.brand,
-      slug,
-      concentration: f.concentration,
-      gender: f.gender,
-      year: f.year,
-      perfumer: f.perfumer,
-      description: f.description,
-    }).onConflictDoNothing({ target: masterFragrances.slug }).returning()
+    const [inserted] = await db
+      .insert(masterFragrances)
+      .values({
+        name: f.name,
+        brand: f.brand,
+        slug,
+        concentration: f.concentration,
+        gender: f.gender,
+        year: f.year,
+        perfumer: f.perfumer,
+        description: f.description,
+      })
+      .onConflictDoNothing({ target: masterFragrances.slug })
+      .returning();
 
     if (inserted) {
-      insertedCount++
+      insertedCount++;
       if (f.notes.length > 0) {
         await db.insert(fragranceNotes).values(
-          f.notes.map(n => ({
+          f.notes.map((n) => ({
             fragranceId: inserted.id,
             type: n.type,
             name: n.name,
           }))
-        )
+        );
       }
     }
   }
 
-  console.log(`✅ Seed complete: ${insertedCount} fragrances inserted`)
+  console.log(`✅ Seed complete: ${insertedCount} fragrances inserted`);
 }
 
-main().catch(console.error).finally(() => process.exit())
+main()
+  .catch(console.error)
+  .finally(() => process.exit());
 ```
 
 The `getSeedData()` function should return 500+ fragrances. Structure the data as a large array or import from a JSON file. Include at minimum 20-30 brands with 10-25 fragrances each, covering various concentrations and genders.
@@ -378,37 +453,48 @@ The `getSeedData()` function should return 500+ fragrances. Structure the data a
 
 ```typescript
 // src/lib/validators/catalog.ts
-import { z } from 'zod'
+import { z } from "zod";
 
 export const createFragranceSchema = z.object({
   name: z.string().min(1, "Назва обов'язкова"),
   brand: z.string().min(1, "Бренд обов'язковий"),
-  concentration: z.enum(['edt', 'edp', 'parfum', 'cologne', 'eau_fraiche']),
-  gender: z.enum(['masculine', 'feminine', 'unisex']),
+  concentration: z.enum(["edt", "edp", "parfum", "cologne", "eau_fraiche"]),
+  gender: z.enum(["masculine", "feminine", "unisex"]),
   year: z.number().int().min(1900).max(2030).optional(),
   perfumer: z.string().optional(),
   description: z.string().optional(),
   imageUrl: z.string().url().optional(),
-  notes: z.array(z.object({
-    type: z.enum(['top', 'heart', 'base']),
-    name: z.string().min(1),
-  })).optional().default([]),
-})
+  notes: z
+    .array(
+      z.object({
+        type: z.enum(["top", "heart", "base"]),
+        name: z.string().min(1),
+      })
+    )
+    .optional()
+    .default([]),
+});
 
 export const updateFragranceSchema = z.object({
   id: z.string().uuid(),
   // name, brand, slug are IMMUTABLE — not included
-  concentration: z.enum(['edt', 'edp', 'parfum', 'cologne', 'eau_fraiche']).optional(),
-  gender: z.enum(['masculine', 'feminine', 'unisex']).optional(),
+  concentration: z
+    .enum(["edt", "edp", "parfum", "cologne", "eau_fraiche"])
+    .optional(),
+  gender: z.enum(["masculine", "feminine", "unisex"]).optional(),
   year: z.number().int().min(1900).max(2030).optional(),
   perfumer: z.string().optional(),
   description: z.string().optional(),
   imageUrl: z.string().url().optional(),
-  notes: z.array(z.object({
-    type: z.enum(['top', 'heart', 'base']),
-    name: z.string().min(1),
-  })).optional(),
-})
+  notes: z
+    .array(
+      z.object({
+        type: z.enum(["top", "heart", "base"]),
+        name: z.string().min(1),
+      })
+    )
+    .optional(),
+});
 ```
 
 ### Admin Catalog Page — UI
@@ -443,25 +529,25 @@ export const updateFragranceSchema = z.object({
 
 Minimum brand coverage for 500+ fragrances:
 
-| Brand | ~Count | Notes |
-|-------|--------|-------|
-| Dior | 25 | Sauvage (3 concentrations), Homme, Fahrenheit, Joy, Miss Dior... |
-| Chanel | 25 | Bleu (3), Allure, Chance, Coco Mademoiselle, No.5... |
-| Tom Ford | 30 | Private Blend collection + signature line |
-| Creed | 20 | Aventus, GIT, SMW, Viking, Himalaya... |
-| Parfums de Marly | 20 | Layton, Herod, Pegasus, Sedley... |
-| MFK | 15 | Baccarat Rouge 540, Gentle Fluidity, Amyris... |
-| Versace | 20 | Eros, Dylan Blue, Pour Homme, Bright Crystal... |
-| Prada | 15 | Luna Rossa, L'Homme, Infusion d'Iris... |
-| YSL | 20 | La Nuit de l'Homme, Y, Libre, Black Opium... |
-| Armani | 20 | Acqua di Gio (3), Code, Stronger With You... |
-| Guerlain | 15 | Shalimar, L'Homme Idéal, Mon Guerlain... |
-| Hermès | 15 | Terre d'Hermès, Un Jardin, Twilly... |
-| Amouage | 20 | Interlude, Reflection, Jubilation, Memoir... |
-| Xerjoff | 15 | Naxos, Erba Pura, Nio, Alexandria II... |
-| Nishane | 15 | Hacivat, Hundred Silent Ways, Ani... |
-| Initio | 10 | Side Effect, Rehab, Oud for Greatness... |
-| Other niche | ~200 | Byredo, Le Labo, Mancera, Montale, Kilian, Tiziana Terenzi, Memo... |
+| Brand            | ~Count | Notes                                                               |
+| ---------------- | ------ | ------------------------------------------------------------------- |
+| Dior             | 25     | Sauvage (3 concentrations), Homme, Fahrenheit, Joy, Miss Dior...    |
+| Chanel           | 25     | Bleu (3), Allure, Chance, Coco Mademoiselle, No.5...                |
+| Tom Ford         | 30     | Private Blend collection + signature line                           |
+| Creed            | 20     | Aventus, GIT, SMW, Viking, Himalaya...                              |
+| Parfums de Marly | 20     | Layton, Herod, Pegasus, Sedley...                                   |
+| MFK              | 15     | Baccarat Rouge 540, Gentle Fluidity, Amyris...                      |
+| Versace          | 20     | Eros, Dylan Blue, Pour Homme, Bright Crystal...                     |
+| Prada            | 15     | Luna Rossa, L'Homme, Infusion d'Iris...                             |
+| YSL              | 20     | La Nuit de l'Homme, Y, Libre, Black Opium...                        |
+| Armani           | 20     | Acqua di Gio (3), Code, Stronger With You...                        |
+| Guerlain         | 15     | Shalimar, L'Homme Idéal, Mon Guerlain...                            |
+| Hermès           | 15     | Terre d'Hermès, Un Jardin, Twilly...                                |
+| Amouage          | 20     | Interlude, Reflection, Jubilation, Memoir...                        |
+| Xerjoff          | 15     | Naxos, Erba Pura, Nio, Alexandria II...                             |
+| Nishane          | 15     | Hacivat, Hundred Silent Ways, Ani...                                |
+| Initio           | 10     | Side Effect, Rehab, Oud for Greatness...                            |
+| Other niche      | ~200   | Byredo, Le Labo, Mancera, Montale, Kilian, Tiziana Terenzi, Memo... |
 
 ### References
 
@@ -474,5 +560,7 @@ Minimum brand coverage for 500+ fragrances:
 ## Dev Agent Record
 
 ### Agent Model Used
+
 ### Completion Notes List
+
 ### File List

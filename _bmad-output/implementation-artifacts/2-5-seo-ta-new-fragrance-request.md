@@ -148,32 +148,32 @@ so that I can create listings for fragrances that aren't yet in the system.
 
 ```typescript
 // src/lib/seo.ts
-import { type Metadata } from 'next'
+import { type Metadata } from "next";
 
-const SITE_NAME = 'Парфум Маркет'
-const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://parfum-market.ua'
+const SITE_NAME = "Парфум Маркет";
+const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://parfum-market.ua";
 const DEFAULT_DESCRIPTION =
-  'Маркетплейс парфумерії в Україні — купуйте оригінальні парфуми, відливанти та мініатюри від перевірених продавців'
+  "Маркетплейс парфумерії в Україні — купуйте оригінальні парфуми, відливанти та мініатюри від перевірених продавців";
 
 interface SeoOptions {
-  title: string
-  description?: string
-  image?: string
-  url?: string
-  type?: 'website' | 'product'
-  noIndex?: boolean
+  title: string;
+  description?: string;
+  image?: string;
+  url?: string;
+  type?: "website" | "product";
+  noIndex?: boolean;
 }
 
 export function buildMetadata({
   title,
   description = DEFAULT_DESCRIPTION,
-  image = '/og-default.jpg',
+  image = "/og-default.jpg",
   url,
-  type = 'website',
+  type = "website",
   noIndex = false,
 }: SeoOptions): Metadata {
-  const fullTitle = `${title} | ${SITE_NAME}`
-  const canonicalUrl = url ? `${SITE_URL}${url}` : SITE_URL
+  const fullTitle = `${title} | ${SITE_NAME}`;
+  const canonicalUrl = url ? `${SITE_URL}${url}` : SITE_URL;
 
   return {
     title: fullTitle,
@@ -184,12 +184,18 @@ export function buildMetadata({
       description,
       url: canonicalUrl,
       siteName: SITE_NAME,
-      images: [{ url: image.startsWith('http') ? image : `${SITE_URL}${image}`, width: 1200, height: 630 }],
-      locale: 'uk_UA',
+      images: [
+        {
+          url: image.startsWith("http") ? image : `${SITE_URL}${image}`,
+          width: 1200,
+          height: 630,
+        },
+      ],
+      locale: "uk_UA",
       type,
     },
     robots: noIndex ? { index: false, follow: false } : undefined,
-  }
+  };
 }
 ```
 
@@ -198,18 +204,21 @@ export function buildMetadata({
 ```typescript
 // src/app/layout.tsx
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://parfum-market.ua'),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ?? "https://parfum-market.ua"
+  ),
   title: {
-    default: 'Парфум Маркет — Маркетплейс парфумерії в Україні',
-    template: '%s | Парфум Маркет',
+    default: "Парфум Маркет — Маркетплейс парфумерії в Україні",
+    template: "%s | Парфум Маркет",
   },
-  description: 'Купуйте оригінальні парфуми, відливанти та мініатюри від перевірених продавців в Україні',
+  description:
+    "Купуйте оригінальні парфуми, відливанти та мініатюри від перевірених продавців в Україні",
   openGraph: {
-    type: 'website',
-    locale: 'uk_UA',
-    siteName: 'Парфум Маркет',
+    type: "website",
+    locale: "uk_UA",
+    siteName: "Парфум Маркет",
   },
-}
+};
 ```
 
 ### Slug Generation
@@ -217,26 +226,56 @@ export const metadata: Metadata = {
 ```typescript
 // src/lib/slugify.ts
 const cyrillicToLatinMap: Record<string, string> = {
-  'а': 'a', 'б': 'b', 'в': 'v', 'г': 'h', 'ґ': 'g', 'д': 'd',
-  'е': 'e', 'є': 'ye', 'ж': 'zh', 'з': 'z', 'и': 'y', 'і': 'i',
-  'ї': 'yi', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n',
-  'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u',
-  'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch',
-  'ь': '', 'ю': 'yu', 'я': 'ya', 'ъ': '',
-}
+  а: "a",
+  б: "b",
+  в: "v",
+  г: "h",
+  ґ: "g",
+  д: "d",
+  е: "e",
+  є: "ye",
+  ж: "zh",
+  з: "z",
+  и: "y",
+  і: "i",
+  ї: "yi",
+  й: "y",
+  к: "k",
+  л: "l",
+  м: "m",
+  н: "n",
+  о: "o",
+  п: "p",
+  р: "r",
+  с: "s",
+  т: "t",
+  у: "u",
+  ф: "f",
+  х: "kh",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "shch",
+  ь: "",
+  ю: "yu",
+  я: "ya",
+  ъ: "",
+};
 
 function transliterate(text: string): string {
   return text
-    .split('')
+    .split("")
     .map((char) => {
-      const lower = char.toLowerCase()
+      const lower = char.toLowerCase();
       if (cyrillicToLatinMap[lower] !== undefined) {
-        const mapped = cyrillicToLatinMap[lower]
-        return char === lower ? mapped : mapped.charAt(0).toUpperCase() + mapped.slice(1)
+        const mapped = cyrillicToLatinMap[lower];
+        return char === lower
+          ? mapped
+          : mapped.charAt(0).toUpperCase() + mapped.slice(1);
       }
-      return char
+      return char;
     })
-    .join('')
+    .join("");
 }
 
 export function generateSlug(
@@ -245,16 +284,16 @@ export function generateSlug(
   concentration: string,
   volumeMl?: number
 ): string {
-  const parts = [brand, name, concentration]
-  if (volumeMl) parts.push(`${volumeMl}ml`)
+  const parts = [brand, name, concentration];
+  if (volumeMl) parts.push(`${volumeMl}ml`);
 
-  return transliterate(parts.join(' '))
+  return transliterate(parts.join(" "))
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 100)
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 100);
 }
 
 // Example: generateSlug('Dior', 'Sauvage', 'EDP', 100) → 'dior-sauvage-edp-100ml'
@@ -265,20 +304,20 @@ export function generateSlug(
 ```tsx
 // src/components/seo/ProductJsonLd.tsx
 interface ProductJsonLdProps {
-  name: string
-  description: string
-  brand: string
-  image: string
-  slug: string
+  name: string;
+  description: string;
+  brand: string;
+  image: string;
+  slug: string;
   offers: {
-    price: number // kopiykas
-    sellerName: string
-    availability: 'InStock' | 'OutOfStock'
-  }[]
+    price: number; // kopiykas
+    sellerName: string;
+    availability: "InStock" | "OutOfStock";
+  }[];
   rating?: {
-    ratingValue: number
-    reviewCount: number
-  }
+    ratingValue: number;
+    reviewCount: number;
+  };
 }
 
 export function ProductJsonLd({
@@ -291,35 +330,35 @@ export function ProductJsonLd({
   rating,
 }: ProductJsonLdProps) {
   const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
+    "@context": "https://schema.org",
+    "@type": "Product",
     name,
     description,
     image,
-    brand: { '@type': 'Organization', name: brand },
+    brand: { "@type": "Organization", name: brand },
     url: `${process.env.NEXT_PUBLIC_APP_URL}/catalog/${slug}`,
     offers: offers.map((o) => ({
-      '@type': 'Offer',
+      "@type": "Offer",
       price: (o.price / 100).toFixed(2),
-      priceCurrency: 'UAH',
+      priceCurrency: "UAH",
       availability: `https://schema.org/${o.availability}`,
-      seller: { '@type': 'Organization', name: o.sellerName },
+      seller: { "@type": "Organization", name: o.sellerName },
     })),
     ...(rating && {
       aggregateRating: {
-        '@type': 'AggregateRating',
+        "@type": "AggregateRating",
         ratingValue: rating.ratingValue,
         reviewCount: rating.reviewCount,
       },
     }),
-  }
+  };
 
   return (
     <script
       type="application/ld+json"
       dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
     />
-  )
+  );
 }
 ```
 
@@ -327,22 +366,25 @@ export function ProductJsonLd({
 
 ```typescript
 // src/app/api/sitemap.xml/route.ts
-import { db } from '@/server/db'
-import { masterFragrances } from '@/server/db/schema'
+import { db } from "@/server/db";
+import { masterFragrances } from "@/server/db/schema";
 
-export const revalidate = 86400 // 24 hours
+export const revalidate = 86400; // 24 hours
 
 export async function GET() {
-  const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://parfum-market.ua'
+  const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://parfum-market.ua";
 
   const fragrances = await db
-    .select({ slug: masterFragrances.slug, updatedAt: masterFragrances.updatedAt })
-    .from(masterFragrances)
+    .select({
+      slug: masterFragrances.slug,
+      updatedAt: masterFragrances.updatedAt,
+    })
+    .from(masterFragrances);
 
   const staticPages = [
-    { url: '/', changefreq: 'daily', priority: '1.0' },
-    { url: '/catalog', changefreq: 'daily', priority: '0.9' },
-  ]
+    { url: "/", changefreq: "daily", priority: "1.0" },
+    { url: "/catalog", changefreq: "daily", priority: "0.9" },
+  ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -354,22 +396,22 @@ ${staticPages
     <priority>${p.priority}</priority>
   </url>`
   )
-  .join('\n')}
+  .join("\n")}
 ${fragrances
   .map(
     (f) => `  <url>
     <loc>${siteUrl}/catalog/${f.slug}</loc>
-    <lastmod>${f.updatedAt.toISOString().split('T')[0]}</lastmod>
+    <lastmod>${f.updatedAt.toISOString().split("T")[0]}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`
   )
-  .join('\n')}
-</urlset>`
+  .join("\n")}
+</urlset>`;
 
   return new Response(xml, {
-    headers: { 'Content-Type': 'application/xml' },
-  })
+    headers: { "Content-Type": "application/xml" },
+  });
 }
 ```
 
@@ -377,58 +419,58 @@ ${fragrances
 
 ```typescript
 // Add to src/server/db/schema/catalog.ts
-import { pgTable, uuid, text, timestamp, pgEnum } from 'drizzle-orm/pg-core'
-import { users } from './users'
+import { pgTable, uuid, text, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { users } from "./users";
 
-export const concentrationEnum = pgEnum('concentration', [
-  'edp',
-  'edt',
-  'parfum',
-  'cologne',
-])
+export const concentrationEnum = pgEnum("concentration", [
+  "edp",
+  "edt",
+  "parfum",
+  "cologne",
+]);
 
-export const requestStatusEnum = pgEnum('request_status', [
-  'pending',
-  'approved',
-  'rejected',
-])
+export const requestStatusEnum = pgEnum("request_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
 
-export const fragranceRequests = pgTable('fragrance_requests', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  fragranceName: text('fragrance_name').notNull(),
-  brandName: text('brand_name').notNull(),
-  concentration: concentrationEnum('concentration').notNull(),
-  notes: text('notes'),
-  requesterId: uuid('requester_id')
+export const fragranceRequests = pgTable("fragrance_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fragranceName: text("fragrance_name").notNull(),
+  brandName: text("brand_name").notNull(),
+  concentration: concentrationEnum("concentration").notNull(),
+  notes: text("notes"),
+  requesterId: uuid("requester_id")
     .notNull()
     .references(() => users.id),
-  status: requestStatusEnum('status').notNull().default('pending'),
-  adminNotes: text('admin_notes'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-})
+  status: requestStatusEnum("status").notNull().default("pending"),
+  adminNotes: text("admin_notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
 ```
 
 ### Fragrance Request Zod Schema
 
 ```typescript
 export const fragranceRequestSchema = z.object({
-  fragranceName: z.string().min(2, 'Мінімум 2 символи').max(200),
-  brandName: z.string().min(1, 'Вкажіть бренд').max(100),
-  concentration: z.enum(['edp', 'edt', 'parfum', 'cologne']),
+  fragranceName: z.string().min(2, "Мінімум 2 символи").max(200),
+  brandName: z.string().min(1, "Вкажіть бренд").max(100),
+  concentration: z.enum(["edp", "edt", "parfum", "cologne"]),
   notes: z.string().max(500).optional(),
-})
+});
 ```
 
 ### Concentration Labels
 
 ```typescript
 export const concentrationLabels: Record<string, string> = {
-  edp: 'Eau de Parfum (EDP)',
-  edt: 'Eau de Toilette (EDT)',
-  parfum: 'Parfum',
-  cologne: 'Cologne',
-}
+  edp: "Eau de Parfum (EDP)",
+  edt: "Eau de Toilette (EDT)",
+  parfum: "Parfum",
+  cologne: "Cologne",
+};
 ```
 
 ### Anti-Patterns

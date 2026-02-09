@@ -73,19 +73,25 @@ so that I can complete a secure, fast payment and have my order created with sto
   - [ ] Implement `decrementStock(listingId, quantity, tx)` — atomic decrement `stock` and `reserved_stock` after payment success
   - [ ] Add `reserved_stock` column to listings schema if not present (integer default 0)
   - [ ] Add BullMQ job `release-stock-reservation` in queue `inventory`:
+
     ```typescript
     // src/server/jobs/inventory.worker.ts
-    import { Worker } from 'bullmq';
-    import { redis } from '~/server/lib/redis';
+    import { Worker } from "bullmq";
+    import { redis } from "~/server/lib/redis";
 
-    const inventoryWorker = new Worker('inventory', async (job) => {
-      if (job.name === 'release-stock-reservation') {
-        const { listingId, quantity, orderId } = job.data;
-        await releaseStock(listingId, quantity);
-        // Mark payment session as expired if still pending
-      }
-    }, { connection: redis });
+    const inventoryWorker = new Worker(
+      "inventory",
+      async (job) => {
+        if (job.name === "release-stock-reservation") {
+          const { listingId, quantity, orderId } = job.data;
+          await releaseStock(listingId, quantity);
+          // Mark payment session as expired if still pending
+        }
+      },
+      { connection: redis }
+    );
     ```
+
   - [ ] Job delay: 15 minutes (`delay: 15 * 60 * 1000`)
   - [ ] Job must be cancellable by jobId (stored in payment record)
 
@@ -94,13 +100,15 @@ so that I can complete a secure, fast payment and have my order created with sto
   - [ ] Implement `payment.createCheckout` mutation:
     ```typescript
     createCheckout: protectedProcedure
-      .input(z.object({
-        listingId: z.string().uuid(),
-        quantity: z.number().int().positive(),
-        deliveryCity: z.string().min(1),
-        deliveryDepartment: z.string().min(1),
-        deliveryCost: z.number().int().nonnegative(),
-      }))
+      .input(
+        z.object({
+          listingId: z.string().uuid(),
+          quantity: z.number().int().positive(),
+          deliveryCity: z.string().min(1),
+          deliveryDepartment: z.string().min(1),
+          deliveryCost: z.number().int().nonnegative(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         return await ctx.db.transaction(async (tx) => {
           // 1. Lock stock
@@ -113,7 +121,7 @@ so that I can complete a secure, fast payment and have my order created with sto
           // 7. Create order_events + payment_events
           // 8. Return { paymentUrl, orderId }
         });
-      })
+      });
     ```
   - [ ] Idempotency: use orderId as Monobank reference to prevent duplicate invoices
   - [ ] Register router in `src/server/api/root.ts`
@@ -121,22 +129,27 @@ so that I can complete a secure, fast payment and have my order created with sto
 - [ ] **Task 6: Monobank Webhook Handler** (AC: #10, #13)
   - [ ] Create `src/app/api/webhooks/monobank/route.ts`
   - [ ] Implement POST handler:
+
     ```typescript
-    import { NextRequest, NextResponse } from 'next/server';
-    import { verifyWebhookSignature } from '~/server/lib/monobank';
+    import { NextRequest, NextResponse } from "next/server";
+    import { verifyWebhookSignature } from "~/server/lib/monobank";
 
     export async function POST(req: NextRequest) {
       const body = await req.text();
-      const signature = req.headers.get('x-sign');
+      const signature = req.headers.get("x-sign");
 
       if (!verifyWebhookSignature(body, signature)) {
-        return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+        return NextResponse.json(
+          { error: "Invalid signature" },
+          { status: 401 }
+        );
       }
 
       const data = JSON.parse(body);
       // Process based on status...
     }
     ```
+
   - [ ] On `success` status:
     - [ ] Update `payments.status` to `success`
     - [ ] Create `payment_events` record: `{ type: 'payment_success', data: webhookPayload }`
@@ -169,24 +182,36 @@ so that I can complete a secure, fast payment and have my order created with sto
 
 - [ ] **Task 8: Internal Event Bus Integration** (AC: #10, #13)
   - [ ] Define event types in `src/server/events/types.ts`:
+
     ```typescript
     export interface OrderEvents {
-      'order.created': { orderId: string; buyerId: string; sellerId: string; amount: number };
-      'order.confirmed': { orderId: string; sellerId: string };
-      'order.shipped': { orderId: string; ttn: string };
-      'order.cancelled': { orderId: string; reason: string };
+      "order.created": {
+        orderId: string;
+        buyerId: string;
+        sellerId: string;
+        amount: number;
+      };
+      "order.confirmed": { orderId: string; sellerId: string };
+      "order.shipped": { orderId: string; ttn: string };
+      "order.cancelled": { orderId: string; reason: string };
     }
 
     export interface PaymentEvents {
-      'payment.success': { paymentId: string; orderId: string; amount: number };
-      'payment.failed': { paymentId: string; orderId: string; reason: string };
-      'payment.refunded': { paymentId: string; orderId: string; amount: number };
+      "payment.success": { paymentId: string; orderId: string; amount: number };
+      "payment.failed": { paymentId: string; orderId: string; reason: string };
+      "payment.refunded": {
+        paymentId: string;
+        orderId: string;
+        amount: number;
+      };
     }
     ```
+
   - [ ] Create typed EventEmitter in `src/server/events/bus.ts`:
+
     ```typescript
-    import { EventEmitter } from 'events';
-    import type { OrderEvents, PaymentEvents } from './types';
+    import { EventEmitter } from "events";
+    import type { OrderEvents, PaymentEvents } from "./types";
 
     type AppEvents = OrderEvents & PaymentEvents;
 
@@ -197,13 +222,17 @@ so that I can complete a secure, fast payment and have my order created with sto
         this.emitter.emit(event, data);
       }
 
-      on<K extends keyof AppEvents>(event: K, handler: (data: AppEvents[K]) => void) {
+      on<K extends keyof AppEvents>(
+        event: K,
+        handler: (data: AppEvents[K]) => void
+      ) {
         this.emitter.on(event, handler);
       }
     }
 
     export const eventBus = new TypedEventBus();
     ```
+
   - [ ] Wire `order.created` event to trigger seller notification (future story, just emit for now)
 
 - [ ] **Task 9: Migration & Verification** (AC: all)
@@ -226,10 +255,11 @@ All monetary values are stored as **integers in kopiykas** (1 UAH = 100 kopiykas
 const priceInKopiykas = 125000; // 1250.00 UAH
 
 // WRONG — never use floats for money
-const price = 1250.00;
+const price = 1250.0;
 ```
 
 Display formatting helper:
+
 ```typescript
 // src/lib/format.ts
 export function formatUAH(kopiykas: number): string {
@@ -242,6 +272,7 @@ export function formatUAH(kopiykas: number): string {
 **Base URL:** `https://api.monobank.ua/api/merchant`
 
 **Create Invoice:**
+
 ```typescript
 // POST /invoice/create
 // Header: X-Token: {MONOBANK_TOKEN}
@@ -253,37 +284,41 @@ const requestBody = {
     destination: `Замовлення #${orderNumber}`,
     basketOrder: [
       {
-        name: 'Chanel No 5 EDP 50ml',
+        name: "Chanel No 5 EDP 50ml",
         qty: 1,
         sum: 115000,
-        unit: 'шт.',
+        unit: "шт.",
       },
     ],
   },
   redirectUrl: `${APP_URL}/checkout/success?orderId=${orderId}`,
   webHookUrl: `${APP_URL}/api/webhooks/monobank`,
   validity: 900, // 15 min, matches stock reservation
-  paymentType: 'debit', // or 'hold' for two-stage
+  paymentType: "debit", // or 'hold' for two-stage
 };
 
 // Response: { invoiceId: string, pageUrl: string }
 ```
 
 **Webhook Signature Verification (ECDSA):**
+
 ```typescript
-import { createVerify } from 'crypto';
+import { createVerify } from "crypto";
 
 // Monobank public key — fetch once from GET /api/merchant/pubkey
 const MONOBANK_PUB_KEY = process.env.MONOBANK_PUB_KEY;
 
-export function verifyWebhookSignature(body: string, xSign: string | null): boolean {
+export function verifyWebhookSignature(
+  body: string,
+  xSign: string | null
+): boolean {
   if (!xSign || !MONOBANK_PUB_KEY) return false;
-  const verify = createVerify('SHA256');
+  const verify = createVerify("SHA256");
   verify.update(body);
   return verify.verify(
     `-----BEGIN PUBLIC KEY-----\n${MONOBANK_PUB_KEY}\n-----END PUBLIC KEY-----`,
     xSign,
-    'base64'
+    "base64"
   );
 }
 ```
@@ -292,8 +327,8 @@ export function verifyWebhookSignature(body: string, xSign: string | null): bool
 
 ```typescript
 // src/server/services/inventory.ts
-import { eq, sql } from 'drizzle-orm';
-import { listings } from '~/server/db/schema';
+import { eq, sql } from "drizzle-orm";
+import { listings } from "~/server/db/schema";
 
 export async function lockStock(
   listingId: string,
@@ -305,13 +340,20 @@ export async function lockStock(
     .select()
     .from(listings)
     .where(eq(listings.id, listingId))
-    .for('update');
+    .for("update");
 
-  if (!listing) throw new TRPCError({ code: 'NOT_FOUND', message: 'Оголошення не знайдено' });
+  if (!listing)
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Оголошення не знайдено",
+    });
 
   const available = listing.stock - listing.reservedStock;
   if (available < quantity) {
-    throw new TRPCError({ code: 'CONFLICT', message: 'На жаль, товар закінчився' });
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "На жаль, товар закінчився",
+    });
   }
 
   await tx
@@ -325,16 +367,16 @@ export async function lockStock(
 
 ```typescript
 // src/server/jobs/queues.ts
-import { Queue } from 'bullmq';
-import { redis } from '~/server/lib/redis';
+import { Queue } from "bullmq";
+import { redis } from "~/server/lib/redis";
 
-export const inventoryQueue = new Queue('inventory', { connection: redis });
-export const ordersQueue = new Queue('orders', { connection: redis });
-export const deliveryQueue = new Queue('delivery', { connection: redis });
+export const inventoryQueue = new Queue("inventory", { connection: redis });
+export const ordersQueue = new Queue("orders", { connection: redis });
+export const deliveryQueue = new Queue("delivery", { connection: redis });
 
 // Schedule stock release
 await inventoryQueue.add(
-  'release-stock-reservation',
+  "release-stock-reservation",
   { listingId, quantity, orderId },
   {
     delay: 15 * 60 * 1000, // 15 minutes
@@ -358,7 +400,7 @@ const existingPayment = await db.query.payments.findFirst({
   where: eq(payments.monobankInvoiceId, invoiceId),
 });
 
-if (existingPayment?.status === 'success') {
+if (existingPayment?.status === "success") {
   // Already processed, return 200 OK
   return NextResponse.json({ ok: true });
 }
@@ -432,10 +474,13 @@ src/lib/format.ts                    — formatting helpers
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

@@ -28,7 +28,7 @@ so that I can identify operational issues quickly and make data-driven decisions
 
 9. **Conversion Funnel** — Placeholder component for future implementation: "Воронка конверсії — Coming Soon" with muted styling.
 
-10. **Dispute Rate Trend** — Line chart showing dispute rate (disputes / orders * 100) over time.
+10. **Dispute Rate Trend** — Line chart showing dispute rate (disputes / orders \* 100) over time.
 
 11. **CSV Export** — "Експорт CSV" button available on every table and chart. Downloads a CSV file with filtered data. Filename format: `{report_name}_{date_from}_{date_to}.csv`.
 
@@ -56,7 +56,7 @@ so that I can identify operational issues quickly and make data-driven decisions
       buyerSearch?: string;
       amountMin?: number; // kopiykas
       amountMax?: number; // kopiykas
-      slaStatus?: 'all' | 'on_track' | 'approaching' | 'violated';
+      slaStatus?: "all" | "on_track" | "approaching" | "violated";
     }
     ```
   - [ ] Status multi-select: shadcn MultiSelect or checkbox group with Ukrainian status labels
@@ -68,20 +68,24 @@ so that I can identify operational issues quickly and make data-driven decisions
   - [ ] tRPC query `admin.orders.getList`:
     ```typescript
     getList: adminProcedure
-      .input(z.object({
-        statuses: z.array(z.string()).optional(),
-        dateFrom: z.date().optional(),
-        dateTo: z.date().optional(),
-        sellerSearch: z.string().optional(),
-        buyerSearch: z.string().optional(),
-        amountMin: z.number().int().optional(),
-        amountMax: z.number().int().optional(),
-        slaStatus: z.enum(['all', 'on_track', 'approaching', 'violated']).default('all'),
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().min(1).max(100).default(20),
-        sortBy: z.enum(['date', 'amount', 'status']).default('date'),
-        sortOrder: z.enum(['asc', 'desc']).default('desc'),
-      }))
+      .input(
+        z.object({
+          statuses: z.array(z.string()).optional(),
+          dateFrom: z.date().optional(),
+          dateTo: z.date().optional(),
+          sellerSearch: z.string().optional(),
+          buyerSearch: z.string().optional(),
+          amountMin: z.number().int().optional(),
+          amountMax: z.number().int().optional(),
+          slaStatus: z
+            .enum(["all", "on_track", "approaching", "violated"])
+            .default("all"),
+          page: z.number().int().positive().default(1),
+          limit: z.number().int().min(1).max(100).default(20),
+          sortBy: z.enum(["date", "amount", "status"]).default("date"),
+          sortOrder: z.enum(["asc", "desc"]).default("desc"),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Build dynamic where clause
         // SLA status filter:
@@ -90,7 +94,7 @@ so that I can identify operational issues quickly and make data-driven decisions
         //   violated: sla_deadline < now() AND status in pending states
         // Join buyer, seller users
         // Return { orders, totalCount, totalPages }
-      })
+      });
     ```
   - [ ] Table with sortable columns (click header to sort)
   - [ ] SLA indicator per row:
@@ -113,7 +117,7 @@ so that I can identify operational issues quickly and make data-driven decisions
         // - Delivery info (TTN, tracking, NP status)
         // - Buyer + seller info
         // - Dispute info (if any)
-      })
+      });
     ```
   - [ ] Layout sections:
     - **Замовлення #{orderNumber}** — status badge + date
@@ -138,11 +142,13 @@ so that I can identify operational issues quickly and make data-driven decisions
   - [ ] tRPC query `admin.analytics.getGmvData`:
     ```typescript
     getGmvData: adminProcedure
-      .input(z.object({
-        dateFrom: z.date(),
-        dateTo: z.date(),
-        granularity: z.enum(['daily', 'weekly', 'monthly']),
-      }))
+      .input(
+        z.object({
+          dateFrom: z.date(),
+          dateTo: z.date(),
+          granularity: z.enum(["daily", "weekly", "monthly"]),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // SQL: SELECT date_trunc(granularity, created_at) as period,
         //        SUM(total_amount) as gmv
@@ -151,9 +157,10 @@ so that I can identify operational issues quickly and make data-driven decisions
         //        AND created_at BETWEEN dateFrom AND dateTo
         //      GROUP BY period ORDER BY period
         // Return array of { period: string, gmv: number }
-      })
+      });
     ```
   - [ ] recharts LineChart:
+
     ```typescript
     'use client';
     import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -185,15 +192,17 @@ so that I can identify operational issues quickly and make data-driven decisions
   - [ ] tRPC query `admin.analytics.getOrderVolume`:
     ```typescript
     getOrderVolume: adminProcedure
-      .input(z.object({
-        dateFrom: z.date(),
-        dateTo: z.date(),
-        granularity: z.enum(['daily', 'weekly', 'monthly']),
-      }))
+      .input(
+        z.object({
+          dateFrom: z.date(),
+          dateTo: z.date(),
+          granularity: z.enum(["daily", "weekly", "monthly"]),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // SELECT date_trunc(...) as period, COUNT(*) as count
         // GROUP BY period ORDER BY period
-      })
+      });
     ```
   - [ ] recharts BarChart with bars colored by status group
 
@@ -202,16 +211,19 @@ so that I can identify operational issues quickly and make data-driven decisions
   - [ ] tRPC query `admin.analytics.getCategoryDistribution`:
     ```typescript
     getCategoryDistribution: adminProcedure
-      .input(z.object({
-        dateFrom: z.date(),
-        dateTo: z.date(),
-      }))
+      .input(
+        z.object({
+          dateFrom: z.date(),
+          dateTo: z.date(),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Join orders → order_items → listings → master_fragrances → categories
         // GROUP BY category, COUNT(*)
-      })
+      });
     ```
   - [ ] recharts PieChart:
+
     ```typescript
     import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -241,11 +253,13 @@ so that I can identify operational issues quickly and make data-driven decisions
   - [ ] tRPC query `admin.analytics.getTopSellers`:
     ```typescript
     getTopSellers: adminProcedure
-      .input(z.object({
-        dateFrom: z.date(),
-        dateTo: z.date(),
-        limit: z.number().int().min(1).max(20).default(10),
-      }))
+      .input(
+        z.object({
+          dateFrom: z.date(),
+          dateTo: z.date(),
+          limit: z.number().int().min(1).max(20).default(10),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // SELECT seller_id, u.name,
         //   COUNT(*) as order_count,
@@ -254,7 +268,7 @@ so that I can identify operational issues quickly and make data-driven decisions
         // WHERE created_at BETWEEN ... AND status IN (...)
         // GROUP BY seller_id, u.name
         // ORDER BY gmv DESC LIMIT 10
-      })
+      });
     ```
   - [ ] shadcn Table:
     - Columns: #, Продавець, Замовлення, GMV (UAH)
@@ -288,54 +302,60 @@ so that I can identify operational issues quickly and make data-driven decisions
   - [ ] tRPC query `admin.analytics.getDisputeRate`:
     ```typescript
     getDisputeRate: adminProcedure
-      .input(z.object({
-        dateFrom: z.date(),
-        dateTo: z.date(),
-        granularity: z.enum(['daily', 'weekly', 'monthly']),
-      }))
+      .input(
+        z.object({
+          dateFrom: z.date(),
+          dateTo: z.date(),
+          granularity: z.enum(["daily", "weekly", "monthly"]),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // For each period:
         //   order_count = COUNT(orders)
         //   dispute_count = COUNT(disputes)
         //   rate = (dispute_count / order_count) * 100
         // Return array of { period, rate, orderCount, disputeCount }
-      })
+      });
     ```
   - [ ] recharts LineChart with percentage Y-axis
   - [ ] Tooltip shows: "Дата: ..., Спори: X з Y замовлень (Z%)"
 
 - [ ] **Task 11: CSV Export** (AC: #11)
   - [ ] Create `src/lib/csv-export.ts`:
+
     ```typescript
     export function generateCSV(
       headers: string[],
-      rows: (string | number)[][],
+      rows: (string | number)[][]
     ): string {
-      const BOM = '\uFEFF'; // UTF-8 BOM for Excel Ukrainian support
-      const headerLine = headers.join(',');
+      const BOM = "\uFEFF"; // UTF-8 BOM for Excel Ukrainian support
+      const headerLine = headers.join(",");
       const dataLines = rows.map((row) =>
-        row.map((cell) => {
-          const str = String(cell);
-          // Escape commas and quotes
-          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return `"${str.replace(/"/g, '""')}"`;
-          }
-          return str;
-        }).join(',')
+        row
+          .map((cell) => {
+            const str = String(cell);
+            // Escape commas and quotes
+            if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+              return `"${str.replace(/"/g, '""')}"`;
+            }
+            return str;
+          })
+          .join(",")
       );
-      return BOM + [headerLine, ...dataLines].join('\n');
+      return BOM + [headerLine, ...dataLines].join("\n");
     }
 
     export function downloadCSV(csv: string, filename: string) {
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
     }
     ```
+
   - [ ] tRPC queries for export — accept same filters but return all rows (no pagination):
     - `admin.orders.exportCSV` — returns all filtered orders as flat array
     - `admin.analytics.exportGmv`, `exportOrderVolume`, `exportTopSellers`
@@ -353,38 +373,48 @@ so that I can identify operational issues quickly and make data-driven decisions
 - [ ] **Task 12: SLA Dashboard** (AC: #12)
   - [ ] Create `src/components/admin/SlaDashboard.tsx`
   - [ ] tRPC query `admin.orders.getSlaStats`:
+
     ```typescript
     getSlaStats: adminProcedure.query(async ({ ctx }) => {
       const now = new Date();
       const sixHoursLater = new Date(now.getTime() + 6 * 60 * 60 * 1000);
 
-      const [approaching, violated, avgConfirmation, avgShipping] = await Promise.all([
-        // Orders with SLA deadline between now and +6h
-        db.select({ count: count() }).from(orders)
-          .where(and(
-            inArray(orders.status, ['pending_confirmation']),
-            gte(orders.slaDeadline, now),
-            lte(orders.slaDeadline, sixHoursLater),
-          )),
-        // Orders past SLA deadline still in pending states
-        db.select({ count: count() }).from(orders)
-          .where(and(
-            inArray(orders.status, ['pending_confirmation']),
-            lt(orders.slaDeadline, now),
-          )),
-        // Avg time from created_at to confirmed_at
-        db.execute(sql`
+      const [approaching, violated, avgConfirmation, avgShipping] =
+        await Promise.all([
+          // Orders with SLA deadline between now and +6h
+          db
+            .select({ count: count() })
+            .from(orders)
+            .where(
+              and(
+                inArray(orders.status, ["pending_confirmation"]),
+                gte(orders.slaDeadline, now),
+                lte(orders.slaDeadline, sixHoursLater)
+              )
+            ),
+          // Orders past SLA deadline still in pending states
+          db
+            .select({ count: count() })
+            .from(orders)
+            .where(
+              and(
+                inArray(orders.status, ["pending_confirmation"]),
+                lt(orders.slaDeadline, now)
+              )
+            ),
+          // Avg time from created_at to confirmed_at
+          db.execute(sql`
           SELECT AVG(EXTRACT(EPOCH FROM (confirmed_at - created_at)) / 3600)::numeric(10,1) as avg_hours
           FROM orders WHERE confirmed_at IS NOT NULL
             AND created_at > NOW() - INTERVAL '30 days'
         `),
-        // Avg time from confirmed_at to shipped_at
-        db.execute(sql`
+          // Avg time from confirmed_at to shipped_at
+          db.execute(sql`
           SELECT AVG(EXTRACT(EPOCH FROM (shipped_at - confirmed_at)) / 3600)::numeric(10,1) as avg_hours
           FROM orders WHERE shipped_at IS NOT NULL
             AND confirmed_at > NOW() - INTERVAL '30 days'
         `),
-      ]);
+        ]);
 
       return {
         approachingDeadline: approaching[0]?.count ?? 0,
@@ -392,8 +422,9 @@ so that I can identify operational issues quickly and make data-driven decisions
         avgConfirmationHours: avgConfirmation.rows[0]?.avg_hours ?? 0,
         avgShippingHours: avgShipping.rows[0]?.avg_hours ?? 0,
       };
-    })
+    });
     ```
+
   - [ ] Dashboard cards (4 columns):
     ```typescript
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -491,24 +522,24 @@ Use shadcn chart color CSS variables for consistent theming:
 
 ```typescript
 const CHART_COLORS = {
-  primary: 'hsl(var(--chart-1))',
-  secondary: 'hsl(var(--chart-2))',
-  tertiary: 'hsl(var(--chart-3))',
-  quaternary: 'hsl(var(--chart-4))',
-  quinary: 'hsl(var(--chart-5))',
+  primary: "hsl(var(--chart-1))",
+  secondary: "hsl(var(--chart-2))",
+  tertiary: "hsl(var(--chart-3))",
+  quaternary: "hsl(var(--chart-4))",
+  quinary: "hsl(var(--chart-5))",
 };
 ```
 
 ### Date Range Quick Presets
 
 ```typescript
-import { subDays, subMonths, startOfDay } from 'date-fns';
+import { subDays, subMonths, startOfDay } from "date-fns";
 
 const datePresets = [
-  { label: '7 днів', from: subDays(new Date(), 7) },
-  { label: '30 днів', from: subDays(new Date(), 30) },
-  { label: '90 днів', from: subDays(new Date(), 90) },
-  { label: 'Рік', from: subMonths(new Date(), 12) },
+  { label: "7 днів", from: subDays(new Date(), 7) },
+  { label: "30 днів", from: subDays(new Date(), 30) },
+  { label: "90 днів", from: subDays(new Date(), 90) },
+  { label: "Рік", from: subMonths(new Date(), 12) },
 ];
 ```
 
@@ -519,11 +550,11 @@ const datePresets = [
 function getSlaStatus(order: { slaDeadline: Date | null; status: string }): 'on_track' | 'approaching' | 'violated' | 'none' {
   if (!order.slaDeadline) return 'none';
   if (!['pending_confirmation', 'confirmed'].includes(order.status)) return 'none';
-  
+
   const now = Date.now();
   const deadline = order.slaDeadline.getTime();
   const sixHours = 6 * 60 * 60 * 1000;
-  
+
   if (deadline < now) return 'violated';
   if (deadline < now + sixHours) return 'approaching';
   return 'on_track';
@@ -532,13 +563,13 @@ function getSlaStatus(order: { slaDeadline: Date | null; status: string }): 'on_
 // SLA indicator component
 function SlaIndicator({ status }: { status: 'on_track' | 'approaching' | 'violated' | 'none' }) {
   if (status === 'none') return null;
-  
+
   const config = {
     on_track: { color: 'bg-green-500', label: 'В нормі' },
     approaching: { color: 'bg-yellow-500', label: 'Наближається' },
     violated: { color: 'bg-red-500', label: 'Порушено' },
   }[status];
-  
+
   return (
     <div className="flex items-center gap-1.5">
       <div className={cn('h-2 w-2 rounded-full', config.color)} />
@@ -557,10 +588,17 @@ async function handleExportOrders() {
     ...currentFilters, // same filters as the current view
   });
 
-  const headers = ['#', 'Дата', 'Покупець', 'Продавець', 'Сума (грн)', 'Статус'];
+  const headers = [
+    "#",
+    "Дата",
+    "Покупець",
+    "Продавець",
+    "Сума (грн)",
+    "Статус",
+  ];
   const rows = data.orders.map((o) => [
     o.orderNumber,
-    format(o.createdAt, 'dd.MM.yyyy HH:mm'),
+    format(o.createdAt, "dd.MM.yyyy HH:mm"),
     o.buyerName,
     o.sellerName,
     (o.totalAmount / 100).toFixed(2),
@@ -568,8 +606,8 @@ async function handleExportOrders() {
   ]);
 
   const csv = generateCSV(headers, rows);
-  const dateFrom = format(currentFilters.dateFrom, 'yyyy-MM-dd');
-  const dateTo = format(currentFilters.dateTo, 'yyyy-MM-dd');
+  const dateFrom = format(currentFilters.dateFrom, "yyyy-MM-dd");
+  const dateTo = format(currentFilters.dateTo, "yyyy-MM-dd");
   downloadCSV(csv, `orders_${dateFrom}_${dateTo}.csv`);
 }
 ```
@@ -608,18 +646,21 @@ const categoryData = await db.execute(sql`
 ### Granularity Date Formatting
 
 ```typescript
-import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { format } from "date-fns";
+import { uk } from "date-fns/locale";
 
-function formatPeriod(date: string, granularity: 'daily' | 'weekly' | 'monthly'): string {
+function formatPeriod(
+  date: string,
+  granularity: "daily" | "weekly" | "monthly"
+): string {
   const d = new Date(date);
   switch (granularity) {
-    case 'daily':
-      return format(d, 'dd.MM', { locale: uk });
-    case 'weekly':
-      return `Тиж. ${format(d, 'dd.MM', { locale: uk })}`;
-    case 'monthly':
-      return format(d, 'LLL yyyy', { locale: uk });
+    case "daily":
+      return format(d, "dd.MM", { locale: uk });
+    case "weekly":
+      return `Тиж. ${format(d, "dd.MM", { locale: uk })}`;
+    case "monthly":
+      return format(d, "LLL yyyy", { locale: uk });
   }
 }
 ```
@@ -664,10 +705,13 @@ src/server/api/routers/admin/analytics.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

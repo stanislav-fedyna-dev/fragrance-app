@@ -54,7 +54,7 @@ so that I can manage my product offerings and make them more attractive to buyer
   - [ ] Create `src/app/api/upload/route.ts`:
     - POST handler: parse multipart form data (Next.js built-in `request.formData()`)
     - Validate auth: must be authenticated seller
-    - Validate file: max 5MB (5 * 1024 * 1024 bytes), allowed MIME types
+    - Validate file: max 5MB (5 _ 1024 _ 1024 bytes), allowed MIME types
     - Validate listing ownership: `listingId` param → must belong to requesting seller
     - Validate image count: listing must have < 5 existing images
     - Process image via `processListingImage`
@@ -179,18 +179,18 @@ import {
   S3Client,
   PutObjectCommand,
   DeleteObjectCommand,
-} from '@aws-sdk/client-s3'
-import { env } from '@/env'
-import { randomUUID } from 'crypto'
+} from "@aws-sdk/client-s3";
+import { env } from "@/env";
+import { randomUUID } from "crypto";
 
 const r2Client = new S3Client({
-  region: 'auto',
+  region: "auto",
   endpoint: env.R2_ENDPOINT,
   credentials: {
     accessKeyId: env.R2_ACCESS_KEY,
     secretAccessKey: env.R2_SECRET_KEY,
   },
-})
+});
 
 export async function uploadToR2(
   key: string,
@@ -204,9 +204,9 @@ export async function uploadToR2(
       Body: body,
       ContentType: contentType,
     })
-  )
+  );
   // Return public URL (configure R2 public access or custom domain)
-  return `${env.R2_ENDPOINT}/${env.R2_BUCKET_NAME}/${key}`
+  return `${env.R2_ENDPOINT}/${env.R2_BUCKET_NAME}/${key}`;
 }
 
 export async function deleteFromR2(key: string): Promise<void> {
@@ -215,11 +215,11 @@ export async function deleteFromR2(key: string): Promise<void> {
       Bucket: env.R2_BUCKET_NAME,
       Key: key,
     })
-  )
+  );
 }
 
 export function generateImageKey(listingId: string): string {
-  return `listings/${listingId}/${randomUUID()}.webp`
+  return `listings/${listingId}/${randomUUID()}.webp`;
 }
 ```
 
@@ -227,13 +227,13 @@ export function generateImageKey(listingId: string): string {
 
 ```typescript
 // src/server/lib/imageProcessing.ts
-import sharp from 'sharp'
+import sharp from "sharp";
 
 interface ProcessedImage {
-  processed: Buffer
-  blurPlaceholder: string
-  width: number
-  height: number
+  processed: Buffer;
+  blurPlaceholder: string;
+  width: number;
+  height: number;
 }
 
 export async function processListingImage(
@@ -243,25 +243,25 @@ export async function processListingImage(
   const processed = await sharp(buffer)
     .resize({ width: 1200, withoutEnlargement: true })
     .webp({ quality: 80 })
-    .toBuffer()
+    .toBuffer();
 
   // Get dimensions
-  const metadata = await sharp(processed).metadata()
+  const metadata = await sharp(processed).metadata();
 
   // Generate blur placeholder (tiny 10px wide image as base64)
   const blurBuffer = await sharp(buffer)
     .resize({ width: 10 })
     .webp({ quality: 20 })
-    .toBuffer()
+    .toBuffer();
 
-  const blurPlaceholder = `data:image/webp;base64,${blurBuffer.toString('base64')}`
+  const blurPlaceholder = `data:image/webp;base64,${blurBuffer.toString("base64")}`;
 
   return {
     processed,
     blurPlaceholder,
     width: metadata.width ?? 1200,
     height: metadata.height ?? 800,
-  }
+  };
 }
 ```
 
@@ -269,52 +269,52 @@ export async function processListingImage(
 
 ```typescript
 // src/app/api/upload/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerAuthSession } from '@/server/auth'
-import { processListingImage } from '@/server/lib/imageProcessing'
-import { uploadToR2, generateImageKey } from '@/server/lib/r2'
-import { db } from '@/server/db'
-import { listingImages, sellerListings } from '@/server/db/schema'
-import { eq, and, count } from 'drizzle-orm'
+import { NextRequest, NextResponse } from "next/server";
+import { getServerAuthSession } from "@/server/auth";
+import { processListingImage } from "@/server/lib/imageProcessing";
+import { uploadToR2, generateImageKey } from "@/server/lib/r2";
+import { db } from "@/server/db";
+import { listingImages, sellerListings } from "@/server/db/schema";
+import { eq, and, count } from "drizzle-orm";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_IMAGES_PER_LISTING = 5
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGES_PER_LISTING = 5;
 
 export async function POST(request: NextRequest) {
-  const session = await getServerAuthSession()
-  if (!session?.user || session.user.role !== 'seller') {
+  const session = await getServerAuthSession();
+  if (!session?.user || session.user.role !== "seller") {
     return NextResponse.json(
-      { error: 'Необхідна авторизація продавця' },
+      { error: "Необхідна авторизація продавця" },
       { status: 401 }
-    )
+    );
   }
 
-  const formData = await request.formData()
-  const file = formData.get('file') as File | null
-  const listingId = formData.get('listingId') as string | null
+  const formData = await request.formData();
+  const file = formData.get("file") as File | null;
+  const listingId = formData.get("listingId") as string | null;
 
   if (!file || !listingId) {
     return NextResponse.json(
-      { error: 'Файл та ID оголошення обов\'язкові' },
+      { error: "Файл та ID оголошення обов'язкові" },
       { status: 400 }
-    )
+    );
   }
 
   // Validate file size
   if (file.size > MAX_FILE_SIZE) {
     return NextResponse.json(
-      { error: 'Максимальний розмір — 5 МБ' },
+      { error: "Максимальний розмір — 5 МБ" },
       { status: 413 }
-    )
+    );
   }
 
   // Validate file type
   if (!ALLOWED_TYPES.includes(file.type)) {
     return NextResponse.json(
-      { error: 'Дозволені формати: JPG, PNG, WebP' },
+      { error: "Дозволені формати: JPG, PNG, WebP" },
       { status: 415 }
-    )
+    );
   }
 
   // Verify listing ownership
@@ -323,34 +323,34 @@ export async function POST(request: NextRequest) {
       eq(sellerListings.id, listingId),
       eq(sellerListings.sellerId, session.user.id)
     ),
-  })
+  });
   if (!listing) {
     return NextResponse.json(
-      { error: 'Немає доступу до цього оголошення' },
+      { error: "Немає доступу до цього оголошення" },
       { status: 403 }
-    )
+    );
   }
 
   // Validate image count
   const [{ value: imageCount }] = await db
     .select({ value: count() })
     .from(listingImages)
-    .where(eq(listingImages.listingId, listingId))
+    .where(eq(listingImages.listingId, listingId));
 
   if (imageCount >= MAX_IMAGES_PER_LISTING) {
     return NextResponse.json(
-      { error: 'Максимум 5 фото на оголошення' },
+      { error: "Максимум 5 фото на оголошення" },
       { status: 422 }
-    )
+    );
   }
 
   // Process image
-  const buffer = Buffer.from(await file.arrayBuffer())
-  const { processed, blurPlaceholder } = await processListingImage(buffer)
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const { processed, blurPlaceholder } = await processListingImage(buffer);
 
   // Upload to R2
-  const key = generateImageKey(listingId)
-  const url = await uploadToR2(key, processed, 'image/webp')
+  const key = generateImageKey(listingId);
+  const url = await uploadToR2(key, processed, "image/webp");
 
   // Save to DB
   const [image] = await db
@@ -361,9 +361,9 @@ export async function POST(request: NextRequest) {
       position: imageCount, // next position
       blurPlaceholder,
     })
-    .returning()
+    .returning();
 
-  return NextResponse.json(image)
+  return NextResponse.json(image);
 }
 ```
 
@@ -371,32 +371,32 @@ export async function POST(request: NextRequest) {
 
 ```typescript
 // Update listing_images table definition
-export const listingImages = pgTable('listing_images', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  listingId: uuid('listing_id')
+export const listingImages = pgTable("listing_images", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  listingId: uuid("listing_id")
     .notNull()
-    .references(() => sellerListings.id, { onDelete: 'cascade' }),
-  url: text('url').notNull(),
-  position: integer('position').notNull(),
-  blurPlaceholder: text('blur_placeholder'), // base64 data URI
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-})
+    .references(() => sellerListings.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  position: integer("position").notNull(),
+  blurPlaceholder: text("blur_placeholder"), // base64 data URI
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 ```
 
 ### Image Gallery with Blur Placeholder
 
 ```tsx
-import Image from 'next/image'
+import Image from "next/image";
 
 <Image
   src={image.url}
   alt={fragrance.name}
   width={400}
   height={400}
-  placeholder={image.blurPlaceholder ? 'blur' : 'empty'}
+  placeholder={image.blurPlaceholder ? "blur" : "empty"}
   blurDataURL={image.blurPlaceholder ?? undefined}
-  className="object-cover rounded-card"
-/>
+  className="rounded-card object-cover"
+/>;
 ```
 
 ### Drag-and-Drop Reorder Setup
@@ -414,55 +414,61 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
-} from '@dnd-kit/core'
+} from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
   rectSortingStrategy,
   useSortable,
-} from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 function SortableImage({ image }: { image: ListingImage }) {
   const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: image.id })
+    useSortable({ id: image.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-  }
+  };
 
   return (
     <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-      <div className="relative group">
-        <Image src={image.url} alt="" width={150} height={150} className="rounded-input object-cover" />
-        <span className="absolute top-1 left-1 bg-deep-forest/70 text-cream text-xs px-1.5 py-0.5 rounded">
+      <div className="group relative">
+        <Image
+          src={image.url}
+          alt=""
+          width={150}
+          height={150}
+          className="rounded-input object-cover"
+        />
+        <span className="bg-deep-forest/70 text-cream absolute top-1 left-1 rounded px-1.5 py-0.5 text-xs">
           {image.position + 1}
         </span>
         <button
           onClick={() => onDelete(image.id)}
-          className="absolute top-1 right-1 bg-error text-cream p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+          className="bg-error text-cream absolute top-1 right-1 rounded-full p-1 opacity-0 transition-opacity group-hover:opacity-100"
         >
           <X className="h-3 w-3" />
         </button>
       </div>
     </div>
-  )
+  );
 }
 ```
 
 ### ISR Revalidation on Edit
 
 ```typescript
-import { revalidatePath } from 'next/cache'
+import { revalidatePath } from "next/cache";
 
 // After updating listing
 const fragrance = await db.query.masterFragrances.findFirst({
   where: eq(masterFragrances.id, listing.fragranceId),
   columns: { slug: true },
-})
+});
 if (fragrance?.slug) {
-  revalidatePath(`/catalog/${fragrance.slug}`)
+  revalidatePath(`/catalog/${fragrance.slug}`);
 }
 ```
 
@@ -511,10 +517,10 @@ seller.listMyListings: protectedProcedure
 ```typescript
 export const updateListingSchema = z.object({
   id: z.string().uuid(),
-  price: z.number().int().min(100, 'Мінімальна ціна — 1 ₴').optional(),
-  quantity: z.number().int().min(1, 'Мінімальна кількість — 1').optional(),
-  comment: z.string().max(500, 'Максимум 500 символів').optional().nullable(),
-})
+  price: z.number().int().min(100, "Мінімальна ціна — 1 ₴").optional(),
+  quantity: z.number().int().min(1, "Мінімальна кількість — 1").optional(),
+  comment: z.string().max(500, "Максимум 500 символів").optional().nullable(),
+});
 ```
 
 ### Anti-Patterns

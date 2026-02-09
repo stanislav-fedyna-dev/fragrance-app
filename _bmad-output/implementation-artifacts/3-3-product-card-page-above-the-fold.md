@@ -168,7 +168,7 @@ type ProductPageData = {
     perfumer: string | null;
     description: string | null;
     imageUrl: string;
-    notes: { type: 'top' | 'heart' | 'base'; name: string }[];
+    notes: { type: "top" | "heart" | "base"; name: string }[];
   };
   availableConcentrations: string[]; // concentrations with active listings
   bestOffer: SellerOffer | null;
@@ -186,8 +186,8 @@ type SellerOffer = {
   sellerSalesCount: number;
   sellerBadge: string; // 'new' | 'verified' | 'reliable' | 'top'
   verificationStatus: string;
-  type: 'bottle' | 'decant' | 'miniature';
-  condition: 'new' | 'used';
+  type: "bottle" | "decant" | "miniature";
+  condition: "new" | "used";
   volumeMl: number;
   remainingMl: number | null;
   price: number; // kopiykas
@@ -214,9 +214,7 @@ export function calculateBestOffer(sellers: SellerOffer[]): SellerOffer | null {
   }
 
   // Step 2: Fallback to verified sellers
-  const verified = sellers.filter(
-    (s) => s.verificationStatus === 'verified'
-  );
+  const verified = sellers.filter((s) => s.verificationStatus === "verified");
 
   if (verified.length > 0) {
     return verified.sort((a, b) => a.price - b.price)[0]!;
@@ -232,12 +230,12 @@ export function calculateBestOffer(sellers: SellerOffer[]): SellerOffer | null {
 ```typescript
 // src/lib/formatPrice.ts
 export function formatPrice(kopiykas: number): string {
-  return (kopiykas / 100).toLocaleString('uk-UA') + ' ₴';
+  return (kopiykas / 100).toLocaleString("uk-UA") + " ₴";
 }
 
 export function formatPricePerMl(kopiykas: number, volumeMl: number): string {
   const perMl = Math.round(kopiykas / volumeMl);
-  return (perMl / 100).toLocaleString('uk-UA') + ' ₴/мл';
+  return (perMl / 100).toLocaleString("uk-UA") + " ₴/мл";
 }
 ```
 
@@ -284,25 +282,25 @@ export function StickyBottomBar({ price, onBuy }: Props) {
 ```typescript
 // In page.tsx
 const productJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
+  "@context": "https://schema.org",
+  "@type": "Product",
   name: `${fragrance.brand} ${fragrance.name}`,
   image: fragrance.imageUrl,
   brand: {
-    '@type': 'Brand',
+    "@type": "Brand",
     name: fragrance.brand,
   },
   offers: bestOffer
     ? {
-        '@type': 'Offer',
+        "@type": "Offer",
         price: (bestOffer.price / 100).toFixed(2),
-        priceCurrency: 'UAH',
-        availability: 'https://schema.org/InStock',
-        seller: { '@type': 'Organization', name: bestOffer.sellerName },
+        priceCurrency: "UAH",
+        availability: "https://schema.org/InStock",
+        seller: { "@type": "Organization", name: bestOffer.sellerName },
       }
     : {
-        '@type': 'Offer',
-        availability: 'https://schema.org/OutOfStock',
+        "@type": "Offer",
+        availability: "https://schema.org/OutOfStock",
       },
 };
 ```
@@ -342,13 +340,13 @@ Total height budget: ≤ 698px (iPhone 14 Telegram WebView available height).
 
 ### Naming Conventions
 
-| Element | Convention | Example |
-|---------|-----------|---------|
-| Components | PascalCase | `ImageCarousel.tsx`, `PriceBlock.tsx` |
-| Utils | camelCase | `formatPrice.ts`, `calculateBestOffer` |
-| tRPC queries | camelCase | `catalog.getProductBySlug` |
-| DB columns | snake_case | `seller_id`, `price`, `is_active` |
-| Zod schemas | camelCase + Schema | `productSlugSchema` |
+| Element      | Convention         | Example                                |
+| ------------ | ------------------ | -------------------------------------- |
+| Components   | PascalCase         | `ImageCarousel.tsx`, `PriceBlock.tsx`  |
+| Utils        | camelCase          | `formatPrice.ts`, `calculateBestOffer` |
+| tRPC queries | camelCase          | `catalog.getProductBySlug`             |
+| DB columns   | snake_case         | `seller_id`, `price`, `is_active`      |
+| Zod schemas  | camelCase + Schema | `productSlugSchema`                    |
 
 ### ISR Configuration
 

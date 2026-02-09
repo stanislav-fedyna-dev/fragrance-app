@@ -15,7 +15,7 @@ so that I can evaluate seller reliability and make confident purchasing decision
    - **1–19 sales** → `"✓ Верифікований · N продажів"`
    - **20–99 sales, rating ≥ 4.0** → `"✓ Надійний продавець · N продажів"`
    - **100+ sales, rating ≥ 4.8** → `"⭐ Топ-продавець · N продажів"`
-   Falls back to lower tier if rating threshold not met (e.g., 50 sales but 3.8 rating → stays at "✓ Верифікований · 50 продажів").
+     Falls back to lower tier if rating threshold not met (e.g., 50 sales but 3.8 rating → stays at "✓ Верифікований · 50 продажів").
 
 2. **SellerBadge Component** — Displays the correct trust tier badge text + numerical rating as secondary text. Click or tooltip shows detailed breakdown (total sales, average rating, member since). Rating number color: ≥4.5 Emerald (`text-emerald-600`), 4.0–4.4 Sage (`text-sage-600`), 3.5–3.9 Warning (`text-amber-600`), <3.5 Error (`text-red-600`).
 
@@ -33,8 +33,9 @@ so that I can evaluate seller reliability and make confident purchasing decision
 
 - [ ] **Task 1: Trust Tier Calculation Logic** (AC: #1)
   - [ ] Update `src/server/services/trust.ts`:
+
     ```typescript
-    export type TrustTier = 'new' | 'verified' | 'reliable' | 'top';
+    export type TrustTier = "new" | "verified" | "reliable" | "top";
 
     export interface TrustBadgeData {
       tier: TrustTier;
@@ -51,41 +52,42 @@ so that I can evaluate seller reliability and make confident purchasing decision
     ): { tier: TrustTier; label: string } {
       if (salesCount >= 100 && rating >= 4.8) {
         return {
-          tier: 'top',
+          tier: "top",
           label: `⭐ Топ-продавець · ${salesCount} продажів`,
         };
       }
 
       if (salesCount >= 20 && rating >= 4.0) {
         return {
-          tier: 'reliable',
+          tier: "reliable",
           label: `✓ Надійний продавець · ${salesCount} продажів`,
         };
       }
 
       if (salesCount >= 1) {
         return {
-          tier: 'verified',
+          tier: "verified",
           label: `✓ Верифікований · ${salesCount} продажів`,
         };
       }
 
       if (isVerified) {
         return {
-          tier: 'new',
-          label: '✓ Верифікований · Новий продавець',
+          tier: "new",
+          label: "✓ Верифікований · Новий продавець",
         };
       }
 
       return {
-        tier: 'new',
-        label: 'Новий продавець',
+        tier: "new",
+        label: "Новий продавець",
       };
     }
     ```
 
 - [ ] **Task 2: Trust Service — Full Recalculation** (AC: #1, #6)
   - [ ] Extend `recalculateSellerRating` to also update trust tier and needs_review:
+
     ```typescript
     export async function recalculateSellerTrust(sellerId: string) {
       // 1. Get rating stats
@@ -95,10 +97,9 @@ so that I can evaluate seller reliability and make confident purchasing decision
           reviewCount: sql<number>`COUNT(*)::int`,
         })
         .from(reviews)
-        .where(and(
-          eq(reviews.sellerId, sellerId),
-          eq(reviews.isVisible, true),
-        ));
+        .where(
+          and(eq(reviews.sellerId, sellerId), eq(reviews.isVisible, true))
+        );
 
       // 2. Get sales count (completed orders)
       const salesResult = await db
@@ -106,10 +107,9 @@ so that I can evaluate seller reliability and make confident purchasing decision
           salesCount: sql<number>`COUNT(*)::int`,
         })
         .from(orders)
-        .where(and(
-          eq(orders.sellerId, sellerId),
-          eq(orders.status, 'completed'),
-        ));
+        .where(
+          and(eq(orders.sellerId, sellerId), eq(orders.status, "completed"))
+        );
 
       // 3. Get dispute rate
       const disputeResult = await db
@@ -138,7 +138,7 @@ so that I can evaluate seller reliability and make confident purchasing decision
       );
 
       // 5. Needs review flag
-      const needsReview = avgRating < 3.5 || disputeRate > 0.10;
+      const needsReview = avgRating < 3.5 || disputeRate > 0.1;
 
       // 6. Update seller profile
       await db
@@ -159,13 +159,15 @@ so that I can evaluate seller reliability and make confident purchasing decision
       return { tier, label, avgRating, reviewCount, salesCount, needsReview };
     }
     ```
+
   - [ ] Register event handlers:
+
     ```typescript
-    eventBus.on('review.created', async (data) => {
+    eventBus.on("review.created", async (data) => {
       await recalculateSellerTrust(data.sellerId);
     });
 
-    eventBus.on('order.completed', async (data) => {
+    eventBus.on("order.completed", async (data) => {
       await recalculateSellerTrust(data.sellerId);
     });
     ```
@@ -181,6 +183,7 @@ so that I can evaluate seller reliability and make confident purchasing decision
 
 - [ ] **Task 4: SellerBadge Component** (AC: #2)
   - [ ] Create `src/components/seller/SellerBadge.tsx`:
+
     ```typescript
     'use client';
 
@@ -286,6 +289,7 @@ so that I can evaluate seller reliability and make confident purchasing decision
 
 - [ ] **Task 6: Seller Public Profile Page** (AC: #4, #5)
   - [ ] Create `src/app/(public)/seller/[sellerId]/page.tsx`:
+
     ```typescript
     import { notFound } from 'next/navigation';
     import { db } from '~/server/db';
@@ -399,6 +403,7 @@ so that I can evaluate seller reliability and make confident purchasing decision
 
 - [ ] **Task 7: SellerListingsGrid Component** (AC: #5)
   - [ ] Create `src/components/seller/SellerListingsGrid.tsx`:
+
     ```typescript
     'use client';
 
@@ -451,10 +456,12 @@ so that I can evaluate seller reliability and make confident purchasing decision
       );
     }
     ```
+
   - [ ] Add `listing.getBySellerId` tRPC query if not exists
 
 - [ ] **Task 8: Seller Trust tRPC Procedure** (AC: #2, #4)
   - [ ] Add to review or seller router:
+
     ```typescript
     getSellerTrustData: publicProcedure
       .input(z.object({ sellerId: z.string().uuid() }))
@@ -467,13 +474,13 @@ so that I can evaluate seller reliability and make confident purchasing decision
         });
 
         if (!profile) {
-          throw new TRPCError({ code: 'NOT_FOUND' });
+          throw new TRPCError({ code: "NOT_FOUND" });
         }
 
         const { tier, label } = calculateTrustTier(
           profile.salesCount,
           profile.rating,
-          profile.isVerified,
+          profile.isVerified
         );
 
         return {
@@ -486,7 +493,7 @@ so that I can evaluate seller reliability and make confident purchasing decision
           sellerName: profile.user.name,
           legalEntity: profile.legalEntity,
         };
-      })
+      });
     ```
 
 - [ ] **Task 9: Integrate SellerBadge on Product Page** (AC: #2, #3)
@@ -504,19 +511,21 @@ so that I can evaluate seller reliability and make confident purchasing decision
 
 - [ ] **Task 10: Needs Review Flag Logic** (AC: #6)
   - [ ] In `recalculateSellerTrust()`:
+
     ```typescript
     // Needs review conditions:
     // 1. Average rating < 3.5 (after having reviews)
     // 2. Dispute rate > 10%
     const needsReview =
       (reviewCount > 0 && avgRating < 3.5) ||
-      (totalOrders >= 5 && disputeRate > 0.10); // Only flag after 5+ orders
+      (totalOrders >= 5 && disputeRate > 0.1); // Only flag after 5+ orders
 
     await db
       .update(sellerProfiles)
       .set({ needsReview })
       .where(eq(sellerProfiles.userId, sellerId));
     ```
+
   - [ ] `needs_review` flag is read-only for admin dashboard (future story), no buyer-facing effect
   - [ ] Consider: only evaluate dispute rate after 5+ total orders to avoid flagging on small sample
 
@@ -540,26 +549,26 @@ so that I can evaluate seller reliability and make confident purchasing decision
 
 ### Trust Tier Decision Table
 
-| Sales | Rating | Verified | Result |
-|-------|--------|----------|--------|
-| 0 | — | yes | ✓ Верифікований · Новий продавець |
-| 0 | — | no | Новий продавець |
-| 1–19 | any | any | ✓ Верифікований · N продажів |
-| 20–99 | ≥4.0 | any | ✓ Надійний продавець · N продажів |
-| 20–99 | <4.0 | any | ✓ Верифікований · N продажів (fallback) |
-| 100+ | ≥4.8 | any | ⭐ Топ-продавець · N продажів |
-| 100+ | <4.8, ≥4.0 | any | ✓ Надійний продавець · N продажів (fallback) |
-| 100+ | <4.0 | any | ✓ Верифікований · N продажів (fallback) |
+| Sales | Rating     | Verified | Result                                       |
+| ----- | ---------- | -------- | -------------------------------------------- |
+| 0     | —          | yes      | ✓ Верифікований · Новий продавець            |
+| 0     | —          | no       | Новий продавець                              |
+| 1–19  | any        | any      | ✓ Верифікований · N продажів                 |
+| 20–99 | ≥4.0       | any      | ✓ Надійний продавець · N продажів            |
+| 20–99 | <4.0       | any      | ✓ Верифікований · N продажів (fallback)      |
+| 100+  | ≥4.8       | any      | ⭐ Топ-продавець · N продажів                |
+| 100+  | <4.8, ≥4.0 | any      | ✓ Надійний продавець · N продажів (fallback) |
+| 100+  | <4.0       | any      | ✓ Верифікований · N продажів (fallback)      |
 
 ### Rating Color Mapping
 
 ```typescript
 // Used in SellerBadge and anywhere rating number is displayed
 function getRatingColor(rating: number): string {
-  if (rating >= 4.5) return 'text-emerald-600';  // Excellent
-  if (rating >= 4.0) return 'text-sage-600';      // Good
-  if (rating >= 3.5) return 'text-amber-600';     // Warning
-  return 'text-red-600';                           // Poor
+  if (rating >= 4.5) return "text-emerald-600"; // Excellent
+  if (rating >= 4.0) return "text-sage-600"; // Good
+  if (rating >= 3.5) return "text-amber-600"; // Warning
+  return "text-red-600"; // Poor
 }
 ```
 
@@ -615,14 +624,14 @@ function pluralizeSales(count: number): string {
 ### Caching Strategy
 
 ```typescript
-import { unstable_cache } from 'next/cache';
+import { unstable_cache } from "next/cache";
 
 // Cache seller trust data with tag for on-demand revalidation
 const getSellerTrust = unstable_cache(
   async (sellerId: string) => {
     // ... fetch from DB
   },
-  ['seller-trust'],
+  ["seller-trust"],
   { tags: [`seller-${sellerId}`], revalidate: 3600 } // also revalidate hourly as safety net
 );
 
@@ -677,10 +686,13 @@ src/lib/rating.ts                                — getRatingColor, pluralizeSa
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

@@ -30,32 +30,57 @@ so that I can share my purchase experience and help other buyers make informed d
 
 - [ ] **Task 1: Reviews Drizzle Schema** (AC: #1)
   - [ ] Create `src/server/db/schema/reviews.ts`:
-    ```typescript
-    import { pgTable, uuid, integer, text, boolean, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
-    import { users } from './users';
-    import { orders } from './orders';
 
-    export const reviews = pgTable('reviews', {
-      id: uuid('id').defaultRandom().primaryKey(),
-      orderId: uuid('order_id').notNull().references(() => orders.id).unique(),
-      buyerId: uuid('buyer_id').notNull().references(() => users.id),
-      sellerId: uuid('seller_id').notNull().references(() => users.id),
-      rating: integer('rating').notNull(), // 1-5
-      text: text('text'),
-      isVisible: boolean('is_visible').notNull().default(true),
-      createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-    }, (table) => ({
-      orderIdIdx: uniqueIndex('reviews_order_id_idx').on(table.orderId),
-      sellerIdIdx: index('reviews_seller_id_idx').on(table.sellerId),
-      buyerIdIdx: index('reviews_buyer_id_idx').on(table.buyerId),
-    }));
+    ```typescript
+    import {
+      pgTable,
+      uuid,
+      integer,
+      text,
+      boolean,
+      timestamp,
+      uniqueIndex,
+      index,
+    } from "drizzle-orm/pg-core";
+    import { users } from "./users";
+    import { orders } from "./orders";
+
+    export const reviews = pgTable(
+      "reviews",
+      {
+        id: uuid("id").defaultRandom().primaryKey(),
+        orderId: uuid("order_id")
+          .notNull()
+          .references(() => orders.id)
+          .unique(),
+        buyerId: uuid("buyer_id")
+          .notNull()
+          .references(() => users.id),
+        sellerId: uuid("seller_id")
+          .notNull()
+          .references(() => users.id),
+        rating: integer("rating").notNull(), // 1-5
+        text: text("text"),
+        isVisible: boolean("is_visible").notNull().default(true),
+        createdAt: timestamp("created_at", { withTimezone: true })
+          .defaultNow()
+          .notNull(),
+      },
+      (table) => ({
+        orderIdIdx: uniqueIndex("reviews_order_id_idx").on(table.orderId),
+        sellerIdIdx: index("reviews_seller_id_idx").on(table.sellerId),
+        buyerIdIdx: index("reviews_buyer_id_idx").on(table.buyerId),
+      })
+    );
     ```
+
   - [ ] Export from schema barrel `src/server/db/schema/index.ts`
   - [ ] Add Drizzle relations: review → order, review → buyer (user), review → seller (user)
   - [ ] Run `pnpm drizzle-kit generate` and `pnpm drizzle-kit migrate`
 
 - [ ] **Task 2: StarRating Component** (AC: #3)
   - [ ] Create `src/components/reviews/StarRating.tsx`:
+
     ```typescript
     'use client';
 
@@ -124,6 +149,7 @@ so that I can share my purchase experience and help other buyers make informed d
 
 - [ ] **Task 3: ReviewForm Component** (AC: #2, #4, #6)
   - [ ] Create `src/components/reviews/ReviewForm.tsx`:
+
     ```typescript
     'use client';
 
@@ -225,6 +251,7 @@ so that I can share my purchase experience and help other buyers make informed d
 
 - [ ] **Task 4: ReviewList Component** (AC: #7, #8)
   - [ ] Create `src/components/reviews/ReviewList.tsx`:
+
     ```typescript
     'use client';
 
@@ -325,40 +352,48 @@ so that I can share my purchase experience and help other buyers make informed d
       );
     }
     ```
+
   - [ ] Create `ReviewListSkeleton` — 3 skeleton items with avatar circle + lines
 
 - [ ] **Task 5: Review tRPC Router** (AC: #4, #6, #7)
   - [ ] Create `src/server/api/routers/review.ts`:
+
     ```typescript
-    import { z } from 'zod';
-    import { protectedProcedure, publicProcedure, createTRPCRouter } from '~/server/api/trpc';
-    import { reviews } from '~/server/db/schema';
-    import { eq, and, desc } from 'drizzle-orm';
-    import { TRPCError } from '@trpc/server';
-    import { eventBus } from '~/server/events/bus';
+    import { z } from "zod";
+    import {
+      protectedProcedure,
+      publicProcedure,
+      createTRPCRouter,
+    } from "~/server/api/trpc";
+    import { reviews } from "~/server/db/schema";
+    import { eq, and, desc } from "drizzle-orm";
+    import { TRPCError } from "@trpc/server";
+    import { eventBus } from "~/server/events/bus";
 
     export const reviewRouter = createTRPCRouter({
       create: protectedProcedure
-        .input(z.object({
-          orderId: z.string().uuid(),
-          sellerId: z.string().uuid(),
-          rating: z.number().int().min(1).max(5),
-          text: z.string().max(1000).optional(),
-        }))
+        .input(
+          z.object({
+            orderId: z.string().uuid(),
+            sellerId: z.string().uuid(),
+            rating: z.number().int().min(1).max(5),
+            text: z.string().max(1000).optional(),
+          })
+        )
         .mutation(async ({ ctx, input }) => {
           // 1. Verify order belongs to buyer and is completed
           const order = await ctx.db.query.orders.findFirst({
             where: and(
               eq(orders.id, input.orderId),
               eq(orders.buyerId, ctx.session.user.id),
-              eq(orders.status, 'completed'),
+              eq(orders.status, "completed")
             ),
           });
 
           if (!order) {
             throw new TRPCError({
-              code: 'NOT_FOUND',
-              message: 'Замовлення не знайдено або ще не завершено',
+              code: "NOT_FOUND",
+              message: "Замовлення не знайдено або ще не завершено",
             });
           }
 
@@ -369,8 +404,8 @@ so that I can share my purchase experience and help other buyers make informed d
 
           if (existing) {
             throw new TRPCError({
-              code: 'CONFLICT',
-              message: 'Ви вже залишили відгук для цього замовлення',
+              code: "CONFLICT",
+              message: "Ви вже залишили відгук для цього замовлення",
             });
           }
 
@@ -387,7 +422,7 @@ so that I can share my purchase experience and help other buyers make informed d
             .returning();
 
           // 4. Emit event
-          eventBus.emit('review.created', {
+          eventBus.emit("review.created", {
             reviewId: review.id,
             orderId: input.orderId,
             sellerId: input.sellerId,
@@ -403,23 +438,25 @@ so that I can share my purchase experience and help other buyers make informed d
           return await ctx.db.query.reviews.findFirst({
             where: and(
               eq(reviews.orderId, input.orderId),
-              eq(reviews.buyerId, ctx.session.user.id),
+              eq(reviews.buyerId, ctx.session.user.id)
             ),
           });
         }),
 
       getBySellerIdInfinite: publicProcedure
-        .input(z.object({
-          sellerId: z.string().uuid(),
-          limit: z.number().int().min(1).max(50).default(10),
-          cursor: z.string().uuid().optional(),
-        }))
+        .input(
+          z.object({
+            sellerId: z.string().uuid(),
+            limit: z.number().int().min(1).max(50).default(10),
+            cursor: z.string().uuid().optional(),
+          })
+        )
         .query(async ({ ctx, input }) => {
           const items = await ctx.db.query.reviews.findMany({
             where: and(
               eq(reviews.sellerId, input.sellerId),
               eq(reviews.isVisible, true),
-              input.cursor ? lt(reviews.id, input.cursor) : undefined,
+              input.cursor ? lt(reviews.id, input.cursor) : undefined
             ),
             orderBy: [desc(reviews.createdAt)],
             limit: input.limit + 1,
@@ -447,15 +484,17 @@ so that I can share my purchase experience and help other buyers make informed d
         }),
     });
     ```
+
   - [ ] Register router in `src/server/api/root.ts`
 
 - [ ] **Task 6: Rating Recalculation in Trust Service** (AC: #5)
   - [ ] Create or update `src/server/services/trust.ts`:
+
     ```typescript
-    import { db } from '~/server/db';
-    import { reviews, sellerProfiles } from '~/server/db/schema';
-    import { eq, and, avg, count, sql } from 'drizzle-orm';
-    import { revalidatePath } from 'next/cache';
+    import { db } from "~/server/db";
+    import { reviews, sellerProfiles } from "~/server/db/schema";
+    import { eq, and, avg, count, sql } from "drizzle-orm";
+    import { revalidatePath } from "next/cache";
 
     export async function recalculateSellerRating(sellerId: string) {
       const result = await db
@@ -464,10 +503,9 @@ so that I can share my purchase experience and help other buyers make informed d
           reviewCount: sql<number>`COUNT(*)::int`,
         })
         .from(reviews)
-        .where(and(
-          eq(reviews.sellerId, sellerId),
-          eq(reviews.isVisible, true),
-        ));
+        .where(
+          and(eq(reviews.sellerId, sellerId), eq(reviews.isVisible, true))
+        );
 
       const avgRating = result[0]?.avgRating ?? 0;
       const reviewCount = result[0]?.reviewCount ?? 0;
@@ -488,9 +526,10 @@ so that I can share my purchase experience and help other buyers make informed d
       return { avgRating, reviewCount };
     }
     ```
+
   - [ ] Register event handler:
     ```typescript
-    eventBus.on('review.created', async (data) => {
+    eventBus.on("review.created", async (data) => {
       await recalculateSellerRating(data.sellerId);
     });
     ```
@@ -565,7 +604,7 @@ WHERE seller_id = $1 AND is_visible = true;
 ### ISR On-Demand Revalidation
 
 ```typescript
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from "next/cache";
 
 // Revalidate seller public profile page
 revalidatePath(`/seller/${sellerId}`);
@@ -633,10 +672,13 @@ src/types/review.ts                         — review TypeScript types
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

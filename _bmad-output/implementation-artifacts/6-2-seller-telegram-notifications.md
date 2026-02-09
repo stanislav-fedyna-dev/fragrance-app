@@ -31,11 +31,12 @@ so that I can respond quickly to business events without constantly checking the
 - [ ] **Task 1: Telegram Bot API Client** (AC: #1)
   - [ ] Create `src/server/lib/telegram.ts`
   - [ ] Implement `sendTelegramMessage(chatId, text, options?)`:
+
     ```typescript
     const TELEGRAM_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
     export interface TelegramSendOptions {
-      parseMode?: 'HTML' | 'MarkdownV2';
+      parseMode?: "HTML" | "MarkdownV2";
       replyMarkup?: Record<string, unknown>;
     }
 
@@ -45,37 +46,49 @@ so that I can respond quickly to business events without constantly checking the
       options?: TelegramSendOptions
     ): Promise<void> {
       const response = await fetch(`${TELEGRAM_API}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: chatId,
           text,
-          parse_mode: options?.parseMode ?? 'HTML',
+          parse_mode: options?.parseMode ?? "HTML",
           reply_markup: options?.replyMarkup,
         }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new TelegramApiError(error.description ?? 'Unknown Telegram error', error.error_code);
+        throw new TelegramApiError(
+          error.description ?? "Unknown Telegram error",
+          error.error_code
+        );
       }
     }
     ```
+
   - [ ] Define `TelegramApiError` class extending `Error` with `errorCode` field
   - [ ] Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` to `.env.example`
 
 - [ ] **Task 2: Telegram Connection Token** (AC: #3)
   - [ ] Add to `src/server/services/telegram-connect.ts`:
-    ```typescript
-    import { randomUUID } from 'crypto';
-    import { redis } from '~/server/lib/redis';
 
-    const TOKEN_PREFIX = 'tg-connect:';
+    ```typescript
+    import { randomUUID } from "crypto";
+    import { redis } from "~/server/lib/redis";
+
+    const TOKEN_PREFIX = "tg-connect:";
     const TOKEN_TTL = 15 * 60; // 15 minutes
 
-    export async function createConnectionToken(sellerId: string): Promise<string> {
+    export async function createConnectionToken(
+      sellerId: string
+    ): Promise<string> {
       const token = randomUUID();
-      await redis.set(`${TOKEN_PREFIX}${token}`, JSON.stringify({ sellerId }), 'EX', TOKEN_TTL);
+      await redis.set(
+        `${TOKEN_PREFIX}${token}`,
+        JSON.stringify({ sellerId }),
+        "EX",
+        TOKEN_TTL
+      );
       return token;
     }
 
@@ -92,13 +105,14 @@ so that I can respond quickly to business events without constantly checking the
 - [ ] **Task 3: Telegram Bot Webhook Handler** (AC: #2, #3)
   - [ ] Create `src/app/api/webhooks/telegram/route.ts`
   - [ ] Handle `/start {connectionToken}` command:
+
     ```typescript
-    import { NextRequest, NextResponse } from 'next/server';
-    import { validateConnectionToken } from '~/server/services/telegram-connect';
-    import { db } from '~/server/db';
-    import { sellerProfiles } from '~/server/db/schema';
-    import { eq } from 'drizzle-orm';
-    import { sendTelegramMessage } from '~/server/lib/telegram';
+    import { NextRequest, NextResponse } from "next/server";
+    import { validateConnectionToken } from "~/server/services/telegram-connect";
+    import { db } from "~/server/db";
+    import { sellerProfiles } from "~/server/db/schema";
+    import { eq } from "drizzle-orm";
+    import { sendTelegramMessage } from "~/server/lib/telegram";
 
     export async function POST(req: NextRequest) {
       const body = await req.json();
@@ -108,12 +122,15 @@ so that I can respond quickly to business events without constantly checking the
 
       const chatId = String(message.chat.id);
 
-      if (message.text.startsWith('/start ')) {
-        const token = message.text.replace('/start ', '').trim();
+      if (message.text.startsWith("/start ")) {
+        const token = message.text.replace("/start ", "").trim();
         const connection = await validateConnectionToken(token);
 
         if (!connection) {
-          await sendTelegramMessage(chatId, '❌ Посилання недійсне або застаріло. Спробуйте ще раз у профілі.');
+          await sendTelegramMessage(
+            chatId,
+            "❌ Посилання недійсне або застаріло. Спробуйте ще раз у профілі."
+          );
           return NextResponse.json({ ok: true });
         }
 
@@ -122,13 +139,17 @@ so that I can respond quickly to business events without constantly checking the
           .set({ telegramChatId: chatId })
           .where(eq(sellerProfiles.userId, connection.sellerId));
 
-        await sendTelegramMessage(chatId, '✅ Telegram успішно підключено! Ви отримуватимете сповіщення про замовлення.');
+        await sendTelegramMessage(
+          chatId,
+          "✅ Telegram успішно підключено! Ви отримуватимете сповіщення про замовлення."
+        );
         return NextResponse.json({ ok: true });
       }
 
       return NextResponse.json({ ok: true });
     }
     ```
+
   - [ ] Register webhook URL with Telegram via `setWebhook` API (document in Dev Notes)
 
 - [ ] **Task 4: Seller Profile — Connect/Disconnect UI** (AC: #2, #8)
@@ -146,33 +167,32 @@ so that I can respond quickly to business events without constantly checking the
   - [ ] Create `src/server/api/routers/telegram.ts`
   - [ ] `telegram.createConnectionLink` — mutation, seller-only:
     ```typescript
-    createConnectionLink: protectedProcedure
-      .mutation(async ({ ctx }) => {
-        // Verify user is seller
-        const token = await createConnectionToken(ctx.session.user.id);
-        const botUsername = process.env.TELEGRAM_BOT_USERNAME;
-        return { url: `https://t.me/${botUsername}?start=${token}` };
-      })
+    createConnectionLink: protectedProcedure.mutation(async ({ ctx }) => {
+      // Verify user is seller
+      const token = await createConnectionToken(ctx.session.user.id);
+      const botUsername = process.env.TELEGRAM_BOT_USERNAME;
+      return { url: `https://t.me/${botUsername}?start=${token}` };
+    });
     ```
   - [ ] `telegram.disconnect` — mutation, seller-only:
     ```typescript
-    disconnect: protectedProcedure
-      .mutation(async ({ ctx }) => {
-        await db
-          .update(sellerProfiles)
-          .set({ telegramChatId: null })
-          .where(eq(sellerProfiles.userId, ctx.session.user.id));
-      })
+    disconnect: protectedProcedure.mutation(async ({ ctx }) => {
+      await db
+        .update(sellerProfiles)
+        .set({ telegramChatId: null })
+        .where(eq(sellerProfiles.userId, ctx.session.user.id));
+    });
     ```
   - [ ] `telegram.getStatus` — query, returns `{ connected: boolean }`
   - [ ] Register router in `src/server/api/root.ts`
 
 - [ ] **Task 6: Seller Telegram Templates** (AC: #4, #5, #6, #7)
   - [ ] Register templates in `src/server/services/templates.ts`:
-    ```typescript
-    import { formatUAH } from '~/lib/format';
 
-    registerTemplate('order-created-seller', {
+    ```typescript
+    import { formatUAH } from "~/lib/format";
+
+    registerTemplate("order-created-seller", {
       telegram: (data) =>
         `📦 Нове замовлення #${data.orderId}!\n` +
         `${data.fragranceName}, ${data.volume}, ${formatUAH(data.price as number)} ₴.\n` +
@@ -180,19 +200,19 @@ so that I can respond quickly to business events without constantly checking the
         `Підтвердіть протягом 24 год.`,
     });
 
-    registerTemplate('order-confirmed-seller', {
+    registerTemplate("order-confirmed-seller", {
       telegram: (data) =>
         `✅ Замовлення #${data.orderId} підтверджено.\n` +
         `Відправте протягом 48 год.`,
     });
 
-    registerTemplate('dispute-opened-seller', {
+    registerTemplate("dispute-opened-seller", {
       telegram: (data) =>
         `⚠️ Спір за замовленням #${data.orderId}: ${data.disputeType}.\n` +
         `Відповідайте протягом 48 год.`,
     });
 
-    registerTemplate('buyer-reminder-seller', {
+    registerTemplate("buyer-reminder-seller", {
       telegram: (data) =>
         `🔔 Покупець очікує відправку замовлення #${data.orderId}`,
     });
@@ -200,6 +220,7 @@ so that I can respond quickly to business events without constantly checking the
 
 - [ ] **Task 7: Buyer Reminder with 24h Cooldown** (AC: #7)
   - [ ] Add tRPC mutation `order.sendSellerReminder`:
+
     ```typescript
     sendSellerReminder: protectedProcedure
       .input(z.object({ orderId: z.string().uuid() }))
@@ -210,23 +231,25 @@ so that I can respond quickly to business events without constantly checking the
         const existing = await redis.get(cooldownKey);
         if (existing) {
           throw new TRPCError({
-            code: 'TOO_MANY_REQUESTS',
-            message: 'Нагадування вже надіслано. Повторити можна через 24 години.',
+            code: "TOO_MANY_REQUESTS",
+            message:
+              "Нагадування вже надіслано. Повторити можна через 24 години.",
           });
         }
 
         // 3. Set cooldown (24h)
-        await redis.set(cooldownKey, '1', 'EX', 24 * 60 * 60);
+        await redis.set(cooldownKey, "1", "EX", 24 * 60 * 60);
 
         // 4. Send notification
         await sendNotification({
           recipientId: order.sellerId,
-          channel: sellerProfile.telegramChatId ? 'telegram' : 'email',
-          templateKey: 'buyer-reminder-seller',
+          channel: sellerProfile.telegramChatId ? "telegram" : "email",
+          templateKey: "buyer-reminder-seller",
           data: { orderId: order.id },
         });
-      })
+      });
     ```
+
   - [ ] UI: "Нагадати продавцю" button in buyer order detail
   - [ ] Button disabled when cooldown active (check via `order.getReminderCooldown` query)
   - [ ] Disabled text: "Нагадування надіслано" with countdown or just grayed out
@@ -289,11 +312,11 @@ Before development, the bot must be created via [@BotFather](https://t.me/BotFat
 
 ### Common Telegram Errors
 
-| error_code | description | Action |
-|---|---|---|
-| 403 | Bot was blocked by the user | Set `telegram_chat_id` to NULL, fallback to email |
-| 400 | Bad Request: chat not found | Set `telegram_chat_id` to NULL, fallback to email |
-| 429 | Too Many Requests | Respect `retry_after` header, BullMQ handles retry |
+| error_code | description                 | Action                                             |
+| ---------- | --------------------------- | -------------------------------------------------- |
+| 403        | Bot was blocked by the user | Set `telegram_chat_id` to NULL, fallback to email  |
+| 400        | Bad Request: chat not found | Set `telegram_chat_id` to NULL, fallback to email  |
+| 429        | Too Many Requests           | Respect `retry_after` header, BullMQ handles retry |
 
 ### Connection Token Flow
 
@@ -326,7 +349,7 @@ Seller Profile UI
 
 ```typescript
 // Redis key pattern
-`reminder-cooldown:${orderId}`  // value: "1", TTL: 86400 (24h)
+`reminder-cooldown:${orderId}`; // value: "1", TTL: 86400 (24h)
 
 // Check if button should be disabled
 const cooldownKey = `reminder-cooldown:${orderId}`;
@@ -387,10 +410,13 @@ src/server/services/templates.ts              — seller Telegram templates (add
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

@@ -96,17 +96,19 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
   - [ ] `sellerOrder.getMyOrders` — query, seller's orders with buyer info:
     ```typescript
     getMyOrders: protectedProcedure
-      .input(z.object({
-        cursor: z.string().uuid().optional(),
-        limit: z.number().int().min(1).max(50).default(20),
-        status: z.enum([...orderStatuses]).optional(),
-      }))
+      .input(
+        z.object({
+          cursor: z.string().uuid().optional(),
+          limit: z.number().int().min(1).max(50).default(20),
+          status: z.enum([...orderStatuses]).optional(),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Verify user is seller
         // Fetch orders where seller_id = ctx.session.user.id
         // If status filter: apply where clause
         // Sort: pending_confirmation first (asc), then rest (desc)
-      })
+      });
     ```
   - [ ] `sellerOrder.getById` — query, full order with buyer delivery info
   - [ ] `sellerOrder.confirm` — mutation:
@@ -120,7 +122,7 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
         // 4. Schedule check-ship-sla BullMQ job (48h delay)
         // 5. Emit order.confirmed event
         // 6. Return updated order
-      })
+      });
     ```
   - [ ] `sellerOrder.reject` — mutation:
     ```typescript
@@ -136,7 +138,7 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
           // 6. Create payment_events: { type: 'refund_initiated' }
           // 7. Emit order.rejected event
         });
-      })
+      });
     ```
   - [ ] Register router in `src/server/api/root.ts`
 
@@ -163,7 +165,7 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
   - [ ] In `sellerOrder.confirm` mutation: schedule delayed job:
     ```typescript
     await ordersQueue.add(
-      'check-ship-sla',
+      "check-ship-sla",
       { orderId, sellerId: ctx.session.user.id },
       {
         delay: 48 * 60 * 60 * 1000, // 48 hours
@@ -189,11 +191,14 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
 
 - [ ] **Task 9: Sales Stats tRPC Procedure** (AC: #8)
   - [ ] Add `sellerOrder.getSalesStats` query:
+
     ```typescript
     getSalesStats: protectedProcedure
-      .input(z.object({
-        periodDays: z.enum(['7', '30', '90']),
-      }))
+      .input(
+        z.object({
+          periodDays: z.enum(["7", "30", "90"]),
+        })
+      )
       .query(async ({ ctx, input }) => {
         const since = subDays(new Date(), Number(input.periodDays));
         const result = await ctx.db
@@ -202,11 +207,13 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
             orderCount: sql<number>`COUNT(*)::int`,
           })
           .from(orders)
-          .where(and(
-            eq(orders.sellerId, ctx.session.user.id),
-            gte(orders.createdAt, since),
-            inArray(orders.status, ['completed', 'delivered']),
-          ));
+          .where(
+            and(
+              eq(orders.sellerId, ctx.session.user.id),
+              gte(orders.createdAt, since),
+              inArray(orders.status, ["completed", "delivered"])
+            )
+          );
 
         return {
           totalRevenue: result[0]?.totalRevenue ?? 0,
@@ -215,7 +222,7 @@ so that I can manage my fragrance business efficiently and respond to buyers pro
             ? Math.round(result[0].totalRevenue / result[0].orderCount)
             : 0,
         };
-      })
+      });
     ```
 
 - [ ] **Task 10: Seller Dashboard Page** (AC: #8)
@@ -324,7 +331,7 @@ export function OrdersTable({ orders }: { orders: SellerOrderSummary[] }) {
 
 ```typescript
 // Called within reject mutation
-import { refundInvoice } from '~/server/lib/monobank';
+import { refundInvoice } from "~/server/lib/monobank";
 
 // Full refund
 await refundInvoice(payment.monobankInvoiceId);
@@ -390,10 +397,13 @@ src/types/seller-order.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

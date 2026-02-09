@@ -30,6 +30,7 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
 
 - [ ] **Task 1: Shared Email Components** (AC: #5, #6, #8)
   - [ ] Create `emails/components/EmailLayout.tsx`:
+
     ```typescript
     import {
       Html, Head, Body, Container, Section, Img, Text, Hr,
@@ -120,7 +121,9 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       color: '#9ca3af',
     };
     ```
+
   - [ ] Create `emails/components/EmailButton.tsx`:
+
     ```typescript
     import { Button } from '@react-email/components';
 
@@ -153,6 +156,7 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
 
 - [ ] **Task 2: Order Confirmed Email Template** (AC: #1, #8)
   - [ ] Create `emails/order-confirmed.tsx`:
+
     ```typescript
     import { Text, Section } from '@react-email/components';
     import { EmailLayout } from './components/EmailLayout';
@@ -194,10 +198,12 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       );
     }
     ```
+
   - [ ] Register in template registry with `templateKey: 'order-confirmed-buyer'`
 
 - [ ] **Task 3: Order Shipped Email Template** (AC: #2, #8)
   - [ ] Create `emails/order-shipped.tsx`:
+
     ```typescript
     import { Text, Section, Link } from '@react-email/components';
     import { EmailLayout } from './components/EmailLayout';
@@ -240,10 +246,12 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       );
     }
     ```
+
   - [ ] Register in template registry with `templateKey: 'order-shipped-buyer'`
 
 - [ ] **Task 4: Order Delivered Email Template** (AC: #3, #8)
   - [ ] Create `emails/order-delivered.tsx`:
+
     ```typescript
     import { Text, Section } from '@react-email/components';
     import { EmailLayout } from './components/EmailLayout';
@@ -286,10 +294,12 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       );
     }
     ```
+
   - [ ] Register in template registry with `templateKey: 'order-delivered-buyer'`
 
 - [ ] **Task 5: Review Request Email Template** (AC: #4, #8)
   - [ ] Create `emails/review-request.tsx`:
+
     ```typescript
     import { Text, Section } from '@react-email/components';
     import { EmailLayout } from './components/EmailLayout';
@@ -328,58 +338,64 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       );
     }
     ```
+
   - [ ] Register in template registry with `templateKey: 'review-request'`
 
 - [ ] **Task 6: Register Email Templates in Registry** (AC: #1, #2, #3, #4)
   - [ ] Update `src/server/services/templates.ts` to add email renderers:
+
     ```typescript
-    import OrderConfirmedEmail from '~/../emails/order-confirmed';
-    import OrderShippedEmail from '~/../emails/order-shipped';
-    import OrderDeliveredEmail from '~/../emails/order-delivered';
-    import ReviewRequestEmail from '~/../emails/review-request';
+    import OrderConfirmedEmail from "~/../emails/order-confirmed";
+    import OrderShippedEmail from "~/../emails/order-shipped";
+    import OrderDeliveredEmail from "~/../emails/order-delivered";
+    import ReviewRequestEmail from "~/../emails/review-request";
 
-    registerTemplate('order-confirmed-buyer', {
-      email: (data) => OrderConfirmedEmail({
-        orderId: data.orderId as string,
-        productName: data.productName as string,
-        quantity: data.quantity as number,
-        amount: data.amount as number,
-        sellerName: data.sellerName as string,
-      }),
+    registerTemplate("order-confirmed-buyer", {
+      email: (data) =>
+        OrderConfirmedEmail({
+          orderId: data.orderId as string,
+          productName: data.productName as string,
+          quantity: data.quantity as number,
+          amount: data.amount as number,
+          sellerName: data.sellerName as string,
+        }),
     });
 
-    registerTemplate('order-shipped-buyer', {
-      email: (data) => OrderShippedEmail({
-        orderId: data.orderId as string,
-        trackingNumber: data.trackingNumber as string,
-        productName: data.productName as string,
-      }),
+    registerTemplate("order-shipped-buyer", {
+      email: (data) =>
+        OrderShippedEmail({
+          orderId: data.orderId as string,
+          trackingNumber: data.trackingNumber as string,
+          productName: data.productName as string,
+        }),
     });
 
-    registerTemplate('order-delivered-buyer', {
-      email: (data) => OrderDeliveredEmail({
-        orderId: data.orderId as string,
-        npDepartment: data.npDepartment as string,
-        npAddress: data.npAddress as string,
-      }),
+    registerTemplate("order-delivered-buyer", {
+      email: (data) =>
+        OrderDeliveredEmail({
+          orderId: data.orderId as string,
+          npDepartment: data.npDepartment as string,
+          npAddress: data.npAddress as string,
+        }),
     });
 
-    registerTemplate('review-request', {
-      email: (data) => ReviewRequestEmail({
-        orderId: data.orderId as string,
-        sellerName: data.sellerName as string,
-        productName: data.productName as string,
-      }),
+    registerTemplate("review-request", {
+      email: (data) =>
+        ReviewRequestEmail({
+          orderId: data.orderId as string,
+          sellerName: data.sellerName as string,
+          productName: data.productName as string,
+        }),
     });
     ```
 
 - [ ] **Task 7: Review Request Delayed Job** (AC: #4)
   - [ ] In event handler for `order.completed`:
     ```typescript
-    eventBus.on('order.completed', async (data) => {
+    eventBus.on("order.completed", async (data) => {
       // Schedule review request email 2 days after completion
       await notificationsQueue.add(
-        'send-review-request',
+        "send-review-request",
         {
           recipientId: data.buyerId,
           orderId: data.orderId,
@@ -395,8 +411,9 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
     });
     ```
   - [ ] Add worker handler for `send-review-request` job in `notification.worker.ts`:
+
     ```typescript
-    if (job.name === 'send-review-request') {
+    if (job.name === "send-review-request") {
       const { recipientId, orderId, sellerId, sellerName } = job.data;
 
       // Check if review already exists (buyer might have reviewed early)
@@ -409,12 +426,12 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       const order = await db.query.orders.findFirst({
         where: eq(orders.id, orderId),
       });
-      if (!order || order.status !== 'completed') return;
+      if (!order || order.status !== "completed") return;
 
       await sendNotification({
         recipientId,
-        channel: 'email',
-        templateKey: 'review-request',
+        channel: "email",
+        templateKey: "review-request",
         data: { orderId, sellerName, productName: order.productName },
       });
     }
@@ -422,13 +439,14 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
 
 - [ ] **Task 8: Proactive Status After 1 Hour** (AC: #7)
   - [ ] In event handler for `order.created`:
+
     ```typescript
-    eventBus.on('order.created', async (data) => {
+    eventBus.on("order.created", async (data) => {
       // ... existing seller notification logic ...
 
       // Schedule proactive buyer status update (1 hour)
       await notificationsQueue.add(
-        'proactive-order-status',
+        "proactive-order-status",
         { orderId: data.orderId, buyerId: data.buyerId },
         {
           delay: 60 * 60 * 1000, // 1 hour
@@ -438,9 +456,11 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       );
     });
     ```
+
   - [ ] Worker handler for `proactive-order-status`:
+
     ```typescript
-    if (job.name === 'proactive-order-status') {
+    if (job.name === "proactive-order-status") {
       const { orderId, buyerId } = job.data;
 
       // Check if order is still pending_confirmation (no updates yet)
@@ -448,12 +468,12 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
         where: eq(orders.id, orderId),
       });
 
-      if (order?.status === 'pending_confirmation') {
+      if (order?.status === "pending_confirmation") {
         // Create in-app notification / order event
         await db.insert(orderEvents).values({
           orderId,
-          type: 'proactive_status',
-          data: { message: 'Продавець отримав ваше замовлення' },
+          type: "proactive_status",
+          data: { message: "Продавець отримав ваше замовлення" },
         });
         // This event renders in the buyer's order timeline (Story 5.1)
       }
@@ -463,12 +483,13 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
 
 - [ ] **Task 9: Email Subject Lines in Event Handlers** (AC: #1, #2, #3, #4)
   - [ ] Update event handlers in `src/server/events/handlers.ts` to include subject in data:
+
     ```typescript
-    eventBus.on('order.confirmed', async (data) => {
+    eventBus.on("order.confirmed", async (data) => {
       await sendNotification({
         recipientId: data.buyerId,
-        channel: 'email',
-        templateKey: 'order-confirmed-buyer',
+        channel: "email",
+        templateKey: "order-confirmed-buyer",
         data: {
           ...data,
           subject: `Замовлення #${data.orderId} підтверджено`,
@@ -476,11 +497,11 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       });
     });
 
-    eventBus.on('order.shipped', async (data) => {
+    eventBus.on("order.shipped", async (data) => {
       await sendNotification({
         recipientId: data.buyerId,
-        channel: 'email',
-        templateKey: 'order-shipped-buyer',
+        channel: "email",
+        templateKey: "order-shipped-buyer",
         data: {
           ...data,
           subject: `📦 Замовлення #${data.orderId} відправлено`,
@@ -488,11 +509,11 @@ so that I stay informed about my fragrance purchase and can provide feedback on 
       });
     });
 
-    eventBus.on('order.delivered', async (data) => {
+    eventBus.on("order.delivered", async (data) => {
       await sendNotification({
         recipientId: data.buyerId,
-        channel: 'email',
-        templateKey: 'order-delivered-buyer',
+        channel: "email",
+        templateKey: "order-delivered-buyer",
         data: {
           ...data,
           subject: `Замовлення #${data.orderId} чекає у НП`,
@@ -551,13 +572,13 @@ const headingStyle = {
 
 ```typescript
 const BRAND = {
-  sage: '#6B8F71',       // primary accent
-  sageLight: '#f6f9f6',  // background
-  sageDark: '#4a6b4f',   // hover
-  text: '#1a1a1a',       // headings
-  muted: '#6b7280',      // secondary text
-  warning: '#d97706',    // warning accent
-  border: '#e5e7eb',     // dividers
+  sage: "#6B8F71", // primary accent
+  sageLight: "#f6f9f6", // background
+  sageDark: "#4a6b4f", // hover
+  text: "#1a1a1a", // headings
+  muted: "#6b7280", // secondary text
+  warning: "#d97706", // warning accent
+  border: "#e5e7eb", // dividers
 };
 ```
 
@@ -656,10 +677,13 @@ src/server/jobs/notification.worker.ts      — delayed job handlers (addition)
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

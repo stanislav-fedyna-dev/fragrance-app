@@ -145,16 +145,19 @@ type MultiSellerTableProps = {
 ### Sort Implementation
 
 ```typescript
-type SortOption = 'pricePerMl' | 'price' | 'rating';
+type SortOption = "pricePerMl" | "price" | "rating";
 
-function sortSellers(sellers: SellerOffer[], sortBy: SortOption): SellerOffer[] {
+function sortSellers(
+  sellers: SellerOffer[],
+  sortBy: SortOption
+): SellerOffer[] {
   return [...sellers].sort((a, b) => {
     switch (sortBy) {
-      case 'pricePerMl':
+      case "pricePerMl":
         return a.pricePerMl - b.pricePerMl;
-      case 'price':
+      case "price":
         return a.price - b.price;
-      case 'rating':
+      case "rating":
         return (b.sellerRating ?? 0) - (a.sellerRating ?? 0);
     }
   });
@@ -166,9 +169,9 @@ function sortSellers(sellers: SellerOffer[], sortBy: SortOption): SellerOffer[] 
 ```typescript
 type NotesPyramidProps = {
   notes: {
-    top: string[];    // верхні ноти
-    heart: string[];  // серцеві ноти
-    base: string[];   // базові ноти
+    top: string[]; // верхні ноти
+    heart: string[]; // серцеві ноти
+    base: string[]; // базові ноти
   };
 };
 
@@ -222,8 +225,8 @@ Desktop (≥ 768px):
 <div className="flex flex-wrap items-center gap-y-1">
   {notes.map((note, i) => (
     <Fragment key={note}>
-      {i > 0 && <span className="mx-1.5 text-gold">·</span>}
-      <span className="text-sm text-deep-forest">{note}</span>
+      {i > 0 && <span className="text-gold mx-1.5">·</span>}
+      <span className="text-deep-forest text-sm">{note}</span>
     </Fragment>
   ))}
 </div>

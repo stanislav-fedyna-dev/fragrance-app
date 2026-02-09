@@ -38,16 +38,18 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC query `admin.sellers.getPendingVerifications`:
     ```typescript
     getPendingVerifications: adminProcedure
-      .input(z.object({
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          page: z.number().int().positive().default(1),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Fetch seller_profiles where verification_status = 'pending'
         // Join users for name/email
         // Sort by created_at asc (FIFO)
         // Return { sellers, totalCount, totalPages }
-      })
+      });
     ```
   - [ ] Table: seller name (link), business type badge, documents icon (✓ / ✗), date
   - [ ] Empty state: "Немає заявок на верифікацію" with checkmark
@@ -63,7 +65,7 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] Bank account masking:
     ```typescript
     function maskBankAccount(account: string): string {
-      return '****' + account.slice(-4);
+      return "****" + account.slice(-4);
     }
     ```
   - [ ] Action buttons: "Верифікувати" (green) + "Відхилити" (red)
@@ -79,7 +81,7 @@ so that only legitimate sellers operate on the platform and the catalog maintain
         //    verification_status = 'verified'
         // 2. Telegram to seller: "✅ Вашу заявку схвалено! Тепер ви можете створювати оголошення."
         // 3. Log action in audit trail
-      })
+      });
     ```
   - [ ] After approval: redirect back to queue with toast "Продавця верифіковано"
 
@@ -88,16 +90,18 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC mutation `admin.sellers.reject`:
     ```typescript
     reject: adminProcedure
-      .input(z.object({
-        sellerId: z.string().uuid(),
-        reason: z.string().min(10).max(1000),
-      }))
+      .input(
+        z.object({
+          sellerId: z.string().uuid(),
+          reason: z.string().min(10).max(1000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Update seller_profiles: verification_status = 'rejected',
         //    rejection_reason = reason
         // 2. Send email to seller with rejection reason
         // 3. Log action in audit trail
-      })
+      });
     ```
   - [ ] Email template:
     - Subject: "Ваша заявка на верифікацію відхилена"
@@ -109,15 +113,17 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC query `admin.moderation.getFlaggedListings`:
     ```typescript
     getFlaggedListings: adminProcedure
-      .input(z.object({
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          page: z.number().int().positive().default(1),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Fetch listing_reports with status = 'pending'
         // Join listings, seller user, reporter user
         // Sort by created_at asc
-      })
+      });
     ```
   - [ ] Table: product name (link to listing), seller, flag reason, reporter, date
   - [ ] Inline action buttons per row
@@ -131,37 +137,43 @@ so that only legitimate sellers operate on the platform and the catalog maintain
         .mutation(async ({ ctx, input }) => {
           // Mark report as resolved (status = 'dismissed')
           // Listing stays active
-        })
+        });
       ```
     - `hideListing`: set `is_active = false` on listing
       ```typescript
       hideListing: adminProcedure
-        .input(z.object({ listingId: z.string().uuid(), reason: z.string().min(10) }))
+        .input(
+          z.object({ listingId: z.string().uuid(), reason: z.string().min(10) })
+        )
         .mutation(async ({ ctx, input }) => {
           // Set listing is_active = false
           // Mark related reports as resolved
           // Telegram to seller: "⚠️ Ваше оголошення '{name}' приховано. Причина: {reason}"
-        })
+        });
       ```
     - `deleteListing`: soft delete listing
       ```typescript
       deleteListing: adminProcedure
-        .input(z.object({ listingId: z.string().uuid(), reason: z.string().min(10) }))
+        .input(
+          z.object({ listingId: z.string().uuid(), reason: z.string().min(10) })
+        )
         .mutation(async ({ ctx, input }) => {
           // Soft delete listing (deleted_at = now())
           // Mark related reports as resolved
           // Telegram to seller with reason
-        })
+        });
       ```
     - `requestEditListing`: notify seller to edit
       ```typescript
       requestEditListing: adminProcedure
-        .input(z.object({ listingId: z.string().uuid(), reason: z.string().min(10) }))
+        .input(
+          z.object({ listingId: z.string().uuid(), reason: z.string().min(10) })
+        )
         .mutation(async ({ ctx, input }) => {
           // Create moderation_requests record
           // Telegram to seller: "✏️ Потрібно відредагувати оголошення '{name}': {reason}"
           // Mark report as 'pending_edit'
-        })
+        });
       ```
 
 - [ ] **Task 7: Reviews Moderation Queue** (AC: #7)
@@ -170,15 +182,17 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC query `admin.moderation.getReportedReviews`:
     ```typescript
     getReportedReviews: adminProcedure
-      .input(z.object({
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          page: z.number().int().positive().default(1),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Fetch review_reports with status = 'pending'
         // Join reviews, reviewer user, seller user
         // Sort by created_at asc
-      })
+      });
     ```
   - [ ] Table: review text (truncated to 100 chars), reviewer, seller, report reason, date
 
@@ -188,6 +202,7 @@ so that only legitimate sellers operate on the platform and the catalog maintain
     - `hideReview`: set `is_visible = false`, recalculate seller rating
     - `deleteReview`: soft delete, recalculate seller rating
   - [ ] Rating recalculation:
+
     ```typescript
     async function recalculateSellerRating(sellerId: string) {
       const result = await db
@@ -196,13 +211,16 @@ so that only legitimate sellers operate on the platform and the catalog maintain
           count: count(),
         })
         .from(reviews)
-        .where(and(
-          eq(reviews.sellerId, sellerId),
-          eq(reviews.isVisible, true),
-          isNull(reviews.deletedAt),
-        ));
+        .where(
+          and(
+            eq(reviews.sellerId, sellerId),
+            eq(reviews.isVisible, true),
+            isNull(reviews.deletedAt)
+          )
+        );
 
-      await db.update(sellerProfiles)
+      await db
+        .update(sellerProfiles)
         .set({
           averageRating: result[0]?.avgRating ?? 0,
           reviewCount: result[0]?.count ?? 0,
@@ -217,15 +235,17 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC query `admin.catalog.getPendingRequests`:
     ```typescript
     getPendingRequests: adminProcedure
-      .input(z.object({
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          page: z.number().int().positive().default(1),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Fetch fragrance_requests where status = 'pending'
         // Join requesting seller
         // Sort by created_at asc
-      })
+      });
     ```
   - [ ] Table: fragrance name, brand, requested by (seller name), date
   - [ ] Actions per row:
@@ -237,18 +257,20 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC mutation `admin.catalog.approveRequest`:
     ```typescript
     approveRequest: adminProcedure
-      .input(z.object({
-        requestId: z.string().uuid(),
-        fragranceName: z.string().min(2),
-        brandName: z.string().min(2),
-        // Optional overrides for admin to correct details
-      }))
+      .input(
+        z.object({
+          requestId: z.string().uuid(),
+          fragranceName: z.string().min(2),
+          brandName: z.string().min(2),
+          // Optional overrides for admin to correct details
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Fetch request
         // 2. Create master_fragrances record
         // 3. Update request: status = 'approved', master_fragrance_id = new ID
         // 4. Telegram to seller
-      })
+      });
     ```
 
 - [ ] **Task 11: Merge Fragrance Request** (AC: #9)
@@ -257,31 +279,46 @@ so that only legitimate sellers operate on the platform and the catalog maintain
   - [ ] tRPC mutation `admin.catalog.mergeRequest`:
     ```typescript
     mergeRequest: adminProcedure
-      .input(z.object({
-        requestId: z.string().uuid(),
-        existingFragranceId: z.string().uuid(),
-      }))
+      .input(
+        z.object({
+          requestId: z.string().uuid(),
+          existingFragranceId: z.string().uuid(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Update request: status = 'merged', master_fragrance_id = existingFragranceId
         // 2. Notify seller that fragrance already exists
-      })
+      });
     ```
 
 - [ ] **Task 12: Moderation Counts for Sidebar** (AC: #10)
   - [ ] tRPC query `admin.moderation.getCounts`:
+
     ```typescript
     getCounts: adminProcedure.query(async ({ ctx }) => {
-      const [pendingVerifications, flaggedListings, reportedReviews, catalogRequests] =
-        await Promise.all([
-          db.select({ count: count() }).from(sellerProfiles)
-            .where(eq(sellerProfiles.verificationStatus, 'pending')),
-          db.select({ count: count() }).from(listingReports)
-            .where(eq(listingReports.status, 'pending')),
-          db.select({ count: count() }).from(reviewReports)
-            .where(eq(reviewReports.status, 'pending')),
-          db.select({ count: count() }).from(fragranceRequests)
-            .where(eq(fragranceRequests.status, 'pending')),
-        ]);
+      const [
+        pendingVerifications,
+        flaggedListings,
+        reportedReviews,
+        catalogRequests,
+      ] = await Promise.all([
+        db
+          .select({ count: count() })
+          .from(sellerProfiles)
+          .where(eq(sellerProfiles.verificationStatus, "pending")),
+        db
+          .select({ count: count() })
+          .from(listingReports)
+          .where(eq(listingReports.status, "pending")),
+        db
+          .select({ count: count() })
+          .from(reviewReports)
+          .where(eq(reviewReports.status, "pending")),
+        db
+          .select({ count: count() })
+          .from(fragranceRequests)
+          .where(eq(fragranceRequests.status, "pending")),
+      ]);
 
       return {
         pendingVerifications: pendingVerifications[0]?.count ?? 0,
@@ -289,8 +326,9 @@ so that only legitimate sellers operate on the platform and the catalog maintain
         reportedReviews: reportedReviews[0]?.count ?? 0,
         catalogRequests: catalogRequests[0]?.count ?? 0,
       };
-    })
+    });
     ```
+
   - [ ] Update `AdminSidebar` from Story 9.1 to show badge counts:
     ```typescript
     <SidebarItem href="/admin/sellers/verification" badge={counts.pendingVerifications}>
@@ -424,6 +462,7 @@ const { data: searchResults } = trpc.admin.catalog.searchFragrances.useQuery(
 ### Rating Recalculation Notes
 
 When hiding or deleting a review:
+
 1. Update the review record first (`is_visible = false` or `deleted_at = now()`)
 2. Recalculate using only visible, non-deleted reviews
 3. Update `seller_profiles.average_rating` and `seller_profiles.review_count`
@@ -432,7 +471,8 @@ When hiding or deleting a review:
 ```typescript
 await db.transaction(async (tx) => {
   // 1. Hide review
-  await tx.update(reviews)
+  await tx
+    .update(reviews)
     .set({ isVisible: false })
     .where(eq(reviews.id, reviewId));
 
@@ -443,14 +483,17 @@ await db.transaction(async (tx) => {
       count: count(),
     })
     .from(reviews)
-    .where(and(
-      eq(reviews.sellerId, sellerId),
-      eq(reviews.isVisible, true),
-      isNull(reviews.deletedAt),
-    ));
+    .where(
+      and(
+        eq(reviews.sellerId, sellerId),
+        eq(reviews.isVisible, true),
+        isNull(reviews.deletedAt)
+      )
+    );
 
   // 3. Update seller profile
-  await tx.update(sellerProfiles)
+  await tx
+    .update(sellerProfiles)
     .set({
       averageRating: Math.round((stats[0]?.avg ?? 0) * 100) / 100,
       reviewCount: stats[0]?.count ?? 0,
@@ -503,10 +546,13 @@ src/server/api/routers/admin/catalog.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

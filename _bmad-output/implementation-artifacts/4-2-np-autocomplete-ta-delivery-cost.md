@@ -134,12 +134,12 @@ so that I can complete checkout without manual searching.
 
 ```typescript
 // src/server/lib/novaposhta.ts
-import { env } from '@/env';
-import pino from 'pino';
+import { env } from "@/env";
+import pino from "pino";
 
-const logger = pino({ name: 'novaposhta' });
+const logger = pino({ name: "novaposhta" });
 
-const NP_API_URL = 'https://api.novaposhta.ua/v2.0/json/';
+const NP_API_URL = "https://api.novaposhta.ua/v2.0/json/";
 
 type NPApiResponse<T> = {
   success: boolean;
@@ -151,15 +151,15 @@ type NPApiResponse<T> = {
 async function npApiCall<T>(
   modelName: string,
   calledMethod: string,
-  methodProperties: Record<string, unknown>,
+  methodProperties: Record<string, unknown>
 ): Promise<T[]> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000); // 5s timeout
 
   try {
     const response = await fetch(NP_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         apiKey: env.NP_API_KEY,
         modelName,
@@ -172,15 +172,15 @@ async function npApiCall<T>(
     const result = (await response.json()) as NPApiResponse<T>;
 
     if (!result.success) {
-      logger.error({ errors: result.errors }, 'НП API error');
-      throw new Error(`НП API: ${result.errors.join(', ')}`);
+      logger.error({ errors: result.errors }, "НП API error");
+      throw new Error(`НП API: ${result.errors.join(", ")}`);
     }
 
     return result.data;
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      logger.error('НП API timeout');
-      throw new Error('НП API timeout');
+    if (error instanceof Error && error.name === "AbortError") {
+      logger.error("НП API timeout");
+      throw new Error("НП API timeout");
     }
     throw error;
   } finally {
@@ -196,7 +196,7 @@ type NPCity = {
 };
 
 export async function searchCities(query: string): Promise<NPCity[]> {
-  return npApiCall<NPCity>('Address', 'searchSettlements', {
+  return npApiCall<NPCity>("Address", "searchSettlements", {
     CityName: query,
     Limit: 20,
   });
@@ -213,7 +213,7 @@ type NPDepartment = {
 };
 
 export async function getDepartments(cityRef: string): Promise<NPDepartment[]> {
-  return npApiCall<NPDepartment>('Address', 'getWarehouses', {
+  return npApiCall<NPDepartment>("Address", "getWarehouses", {
     CityRef: cityRef,
     Limit: 500,
   });
@@ -229,27 +229,27 @@ type NPDeliveryCost = {
 export async function calculateDeliveryCost(
   citySender: string,
   cityRecipient: string,
-  weight: number = 0.5,
+  weight: number = 0.5
 ): Promise<{ cost: number; estimatedDays: string }> {
   const result = await npApiCall<NPDeliveryCost>(
-    'InternetDocument',
-    'getDocumentPrice',
+    "InternetDocument",
+    "getDocumentPrice",
     {
       CitySender: citySender,
       CityRecipient: cityRecipient,
       Weight: String(weight),
-      ServiceType: 'WarehouseWarehouse',
-      CargoType: 'Parcel',
-      SeatsAmount: '1',
-    },
+      ServiceType: "WarehouseWarehouse",
+      CargoType: "Parcel",
+      SeatsAmount: "1",
+    }
   );
 
   const data = result[0];
-  if (!data) throw new Error('НП API: no cost data returned');
+  if (!data) throw new Error("НП API: no cost data returned");
 
   return {
     cost: Math.round(data.Cost * 100), // UAH → kopiykas
-    estimatedDays: '1-3 дні',
+    estimatedDays: "1-3 дні",
   };
 }
 ```
@@ -258,7 +258,7 @@ export async function calculateDeliveryCost(
 
 ```typescript
 // Inside novaposhta.ts or separate cache module
-import { redis } from '@/server/lib/redis';
+import { redis } from "@/server/lib/redis";
 
 const CACHE_TTL = 60 * 60 * 24; // 24 hours
 
@@ -275,7 +275,9 @@ export async function searchCitiesCached(query: string): Promise<NPCity[]> {
   return result;
 }
 
-export async function getDepartmentsCached(cityRef: string): Promise<NPDepartment[]> {
+export async function getDepartmentsCached(
+  cityRef: string
+): Promise<NPDepartment[]> {
   const cacheKey = `np:departments:${cityRef}`;
   const cached = await redis.get(cacheKey);
 
@@ -290,8 +292,14 @@ export async function getDepartmentsCached(cityRef: string): Promise<NPDepartmen
 
 // Pre-warm popular cities cache
 const POPULAR_CITIES = [
-  'Київ', 'Одеса', 'Харків', 'Дніпро',
-  'Львів', 'Запоріжжя', 'Вінниця', 'Полтава',
+  "Київ",
+  "Одеса",
+  "Харків",
+  "Дніпро",
+  "Львів",
+  "Запоріжжя",
+  "Вінниця",
+  "Полтава",
 ];
 
 export async function warmPopularCitiesCache(): Promise<void> {
@@ -299,7 +307,7 @@ export async function warmPopularCitiesCache(): Promise<void> {
     try {
       await searchCitiesCached(city);
     } catch (error) {
-      logger.warn({ city, error }, 'Failed to warm cache for city');
+      logger.warn({ city, error }, "Failed to warm cache for city");
     }
   }
 }
@@ -309,10 +317,14 @@ export async function warmPopularCitiesCache(): Promise<void> {
 
 ```typescript
 // src/server/api/routers/delivery.ts
-import { z } from 'zod';
-import { createTRPCRouter, protectedProcedure } from '@/server/api/trpc';
-import { searchCitiesCached, getDepartmentsCached, calculateDeliveryCost } from '@/server/lib/novaposhta';
-import { TRPCError } from '@trpc/server';
+import { z } from "zod";
+import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
+import {
+  searchCitiesCached,
+  getDepartmentsCached,
+  calculateDeliveryCost,
+} from "@/server/lib/novaposhta";
+import { TRPCError } from "@trpc/server";
 
 export const deliveryRouter = createTRPCRouter({
   searchCities: protectedProcedure
@@ -327,8 +339,8 @@ export const deliveryRouter = createTRPCRouter({
         }));
       } catch {
         throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'НП API недоступний',
+          code: "INTERNAL_SERVER_ERROR",
+          message: "НП API недоступний",
         });
       }
     }),
@@ -346,48 +358,49 @@ export const deliveryRouter = createTRPCRouter({
         }));
       } catch {
         throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'НП API недоступний',
+          code: "INTERNAL_SERVER_ERROR",
+          message: "НП API недоступний",
         });
       }
     }),
 
   calculateCost: protectedProcedure
-    .input(z.object({
-      citySender: z.string(),
-      cityRecipient: z.string(),
-      weight: z.number().positive().default(0.5),
-    }))
+    .input(
+      z.object({
+        citySender: z.string(),
+        cityRecipient: z.string(),
+        weight: z.number().positive().default(0.5),
+      })
+    )
     .query(async ({ input }) => {
       try {
         return await calculateDeliveryCost(
           input.citySender,
           input.cityRecipient,
-          input.weight,
+          input.weight
         );
       } catch {
         throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Не вдалось розрахувати вартість доставки',
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Не вдалось розрахувати вартість доставки",
         });
       }
     }),
 
-  getLastDeliveryAddress: protectedProcedure
-    .query(async ({ ctx }) => {
-      const lastOrder = await ctx.db.query.orders.findFirst({
-        where: eq(orders.buyerId, ctx.session.user.id),
-        orderBy: [desc(orders.createdAt)],
-        columns: {
-          deliveryCity: true,
-          deliveryCityRef: true,
-          deliveryDepartment: true,
-          deliveryDepartmentRef: true,
-        },
-      });
+  getLastDeliveryAddress: protectedProcedure.query(async ({ ctx }) => {
+    const lastOrder = await ctx.db.query.orders.findFirst({
+      where: eq(orders.buyerId, ctx.session.user.id),
+      orderBy: [desc(orders.createdAt)],
+      columns: {
+        deliveryCity: true,
+        deliveryCityRef: true,
+        deliveryDepartment: true,
+        deliveryDepartmentRef: true,
+      },
+    });
 
-      return lastOrder ?? null;
-    }),
+    return lastOrder ?? null;
+  }),
 });
 ```
 
@@ -395,7 +408,7 @@ export const deliveryRouter = createTRPCRouter({
 
 ```typescript
 // src/hooks/useDebounce.ts
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 export function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState(value);
@@ -431,11 +444,11 @@ src/hooks/
 
 ### НП API Reference
 
-| Method | НП Model | НП CalledMethod | Purpose |
-|--------|----------|-----------------|---------|
-| searchCities | Address | searchSettlements | City autocomplete |
-| getDepartments | Address | getWarehouses | Department list for city |
-| calculateCost | InternetDocument | getDocumentPrice | Delivery cost |
+| Method         | НП Model         | НП CalledMethod   | Purpose                  |
+| -------------- | ---------------- | ----------------- | ------------------------ |
+| searchCities   | Address          | searchSettlements | City autocomplete        |
+| getDepartments | Address          | getWarehouses     | Department list for city |
+| calculateCost  | InternetDocument | getDocumentPrice  | Delivery cost            |
 
 НП API docs: https://developers.novaposhta.ua/
 

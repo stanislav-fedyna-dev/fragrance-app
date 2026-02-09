@@ -43,33 +43,38 @@ so that I can fulfill orders quickly without manually entering data into the Nov
       weight: number;
       declaredValue: number; // UAH (not kopiykas)
       description: string;
-    }): Promise<{ success: boolean; ttn: string; documentRef: string; printUrl: string }> {
-      const response = await fetch('https://api.novaposhta.ua/v2.0/json/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+    }): Promise<{
+      success: boolean;
+      ttn: string;
+      documentRef: string;
+      printUrl: string;
+    }> {
+      const response = await fetch("https://api.novaposhta.ua/v2.0/json/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           apiKey: env.NP_API_KEY,
-          modelName: 'InternetDocument',
-          calledMethod: 'save',
+          modelName: "InternetDocument",
+          calledMethod: "save",
           methodProperties: {
-            PayerType: 'Sender',
-            PaymentMethod: 'Cash',
-            DateTime: format(new Date(), 'dd.MM.yyyy'),
-            CargoType: 'Parcel',
+            PayerType: "Sender",
+            PaymentMethod: "Cash",
+            DateTime: format(new Date(), "dd.MM.yyyy"),
+            CargoType: "Parcel",
             Weight: params.weight.toString(),
-            ServiceType: 'WarehouseWarehouse',
-            SeatsAmount: '1',
+            ServiceType: "WarehouseWarehouse",
+            SeatsAmount: "1",
             Description: params.description,
             Cost: params.declaredValue.toString(),
             CitySender: params.senderCityRef,
-            Sender: '...', // Sender counterparty ref
+            Sender: "...", // Sender counterparty ref
             SenderAddress: params.senderDepartmentRef,
-            ContactSender: '...', // Contact person ref
+            ContactSender: "...", // Contact person ref
             SendersPhone: params.senderPhone,
             CityRecipient: params.recipientCityRef,
-            Recipient: '...', // Recipient counterparty ref
+            Recipient: "...", // Recipient counterparty ref
             RecipientAddress: params.recipientDepartmentRef,
-            ContactRecipient: '...', // Contact person ref
+            ContactRecipient: "...", // Contact person ref
             RecipientsPhone: params.recipientPhone,
           },
         }),
@@ -120,15 +125,18 @@ so that I can fulfill orders quickly without manually entering data into the Nov
 
 - [ ] **Task 5: Ship Order tRPC Procedure** (AC: #5, #6)
   - [ ] Add to `src/server/api/routers/sellerOrder.ts`:
+
     ```typescript
     ship: protectedProcedure
-      .input(z.object({
-        orderId: z.string().uuid(),
-        ttn: z.string().regex(/^\d{14}$/),
-        documentRef: z.string().optional(),
-        weight: z.number().min(0.1).max(30),
-        declaredValue: z.number().positive(),
-      }))
+      .input(
+        z.object({
+          orderId: z.string().uuid(),
+          ttn: z.string().regex(/^\d{14}$/),
+          documentRef: z.string().optional(),
+          weight: z.number().min(0.1).max(30),
+          declaredValue: z.number().positive(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         return await ctx.db.transaction(async (tx) => {
           // 1. Verify order belongs to seller, status = confirmed
@@ -136,23 +144,26 @@ so that I can fulfill orders quickly without manually entering data into the Nov
             where: and(
               eq(orders.id, input.orderId),
               eq(orders.sellerId, ctx.session.user.id),
-              eq(orders.status, 'confirmed'),
+              eq(orders.status, "confirmed")
             ),
           });
-          if (!order) throw new TRPCError({ code: 'NOT_FOUND' });
+          if (!order) throw new TRPCError({ code: "NOT_FOUND" });
 
           // 2. Update order: ttn, status = shipped, document_ref
-          await tx.update(orders).set({
-            ttn: input.ttn,
-            status: 'shipped',
-            documentRef: input.documentRef,
-            updatedAt: new Date(),
-          }).where(eq(orders.id, input.orderId));
+          await tx
+            .update(orders)
+            .set({
+              ttn: input.ttn,
+              status: "shipped",
+              documentRef: input.documentRef,
+              updatedAt: new Date(),
+            })
+            .where(eq(orders.id, input.orderId));
 
           // 3. Create order_events
           await tx.insert(orderEvents).values({
             orderId: input.orderId,
-            type: 'order_shipped',
+            type: "order_shipped",
             data: {
               ttn: input.ttn,
               weight: input.weight,
@@ -165,29 +176,31 @@ so that I can fulfill orders quickly without manually entering data into the Nov
           await ordersQueue.remove(`ship-sla-${input.orderId}`);
 
           // 5. Emit event
-          eventBus.emit('order.shipped', {
+          eventBus.emit("order.shipped", {
             orderId: input.orderId,
             ttn: input.ttn,
           });
 
           // 6. Start tracking poll for this order
           await deliveryQueue.add(
-            'poll-np-tracking',
+            "poll-np-tracking",
             { orderId: input.orderId, ttn: input.ttn },
             { jobId: `track-${input.orderId}` }
           );
         });
-      })
+      });
     ```
 
   - [ ] Add `createTTN` mutation for API-generated TTN:
     ```typescript
     createTTN: protectedProcedure
-      .input(z.object({
-        orderId: z.string().uuid(),
-        weight: z.number().min(0.1).max(30).default(0.5),
-        declaredValue: z.number().positive(),
-      }))
+      .input(
+        z.object({
+          orderId: z.string().uuid(),
+          weight: z.number().min(0.1).max(30).default(0.5),
+          declaredValue: z.number().positive(),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Fetch order + seller profile
         // 2. Verify order belongs to seller, status = confirmed
@@ -195,7 +208,7 @@ so that I can fulfill orders quickly without manually entering data into the Nov
         // 4. If success: call ship mutation internally
         // 5. If failure: return error for fallback to manual input
         // Return { ttn, documentRef, printUrl }
-      })
+      });
     ```
 
 - [ ] **Task 6: Database Additions** (AC: #5)
@@ -240,6 +253,7 @@ so that I can fulfill orders quickly without manually entering data into the Nov
 **Endpoint:** `https://api.novaposhta.ua/v2.0/json/`
 
 **Create Shipment (InternetDocument/save):**
+
 ```typescript
 {
   apiKey: env.NP_API_KEY,
@@ -270,16 +284,19 @@ so that I can fulfill orders quickly without manually entering data into the Nov
 ```
 
 **Response (success):**
+
 ```json
 {
   "success": true,
-  "data": [{
-    "Ref": "document-ref-uuid",
-    "CostOnSite": 45,
-    "EstimatedDeliveryDate": "11.02.2026",
-    "IntDocNumber": "20450000012345",
-    "TypeDocument": "InternetDocument"
-  }]
+  "data": [
+    {
+      "Ref": "document-ref-uuid",
+      "CostOnSite": 45,
+      "EstimatedDeliveryDate": "11.02.2026",
+      "IntDocNumber": "20450000012345",
+      "TypeDocument": "InternetDocument"
+    }
+  ]
 }
 ```
 
@@ -298,6 +315,7 @@ Nova Poshta requires counterparty refs for sender/recipient. Seller must set up 
 ```
 
 For MVP, the simplest approach is:
+
 1. Seller configures their sender counterparty refs once in settings
 2. Recipient counterparty is created on-the-fly per shipment
 
@@ -336,13 +354,13 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return true;
   } catch {
     // Fallback for older browsers / insecure contexts
-    const textarea = document.createElement('textarea');
+    const textarea = document.createElement("textarea");
     textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
     document.body.appendChild(textarea);
     textarea.select();
-    const success = document.execCommand('copy');
+    const success = document.execCommand("copy");
     document.body.removeChild(textarea);
     return success;
   }
@@ -396,10 +414,13 @@ src/lib/clipboard.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

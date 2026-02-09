@@ -99,7 +99,7 @@ so that buyers can find and purchase my products.
 - [ ] **Task 7: Price Formatting Utility** (AC: #8)
   - [ ] Create (or extend) `src/lib/formatPrice.ts`:
     - `formatPriceFromKopiykas(kopiykas: number): string` → "1 250 ₴"
-    - `hryvniasToKopiykas(hryvnias: number): number` → hryvnias * 100
+    - `hryvniasToKopiykas(hryvnias: number): number` → hryvnias \* 100
     - `kopiyKasToHryvnias(kopiykas: number): number` → kopiykas / 100
     - `formatPricePerMl(priceKopiykas: number, volumeMl: number): string` → "125.00 ₴/мл"
     - Use non-breaking space (` `) for thousands separator
@@ -135,64 +135,64 @@ import {
   timestamp,
   pgEnum,
   index,
-} from 'drizzle-orm/pg-core'
-import { relations } from 'drizzle-orm'
-import { users } from './users'
-import { masterFragrances } from './catalog'
+} from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { users } from "./users";
+import { masterFragrances } from "./catalog";
 
-export const listingTypeEnum = pgEnum('listing_type', [
-  'bottle',
-  'decant',
-  'miniature',
-])
+export const listingTypeEnum = pgEnum("listing_type", [
+  "bottle",
+  "decant",
+  "miniature",
+]);
 
-export const listingConditionEnum = pgEnum('listing_condition', [
-  'new',
-  'used',
-])
+export const listingConditionEnum = pgEnum("listing_condition", [
+  "new",
+  "used",
+]);
 
 export const sellerListings = pgTable(
-  'seller_listings',
+  "seller_listings",
   {
-    id: uuid('id').primaryKey().defaultRandom(),
-    sellerId: uuid('seller_id')
+    id: uuid("id").primaryKey().defaultRandom(),
+    sellerId: uuid("seller_id")
       .notNull()
       .references(() => users.id),
-    fragranceId: uuid('fragrance_id')
+    fragranceId: uuid("fragrance_id")
       .notNull()
       .references(() => masterFragrances.id),
-    type: listingTypeEnum('type').notNull(),
-    condition: listingConditionEnum('condition').notNull(),
-    volumeMl: integer('volume_ml').notNull(),
-    remainingMl: integer('remaining_ml'), // only for used items
-    price: integer('price').notNull(), // kopiykas
-    quantity: integer('quantity').notNull().default(1),
-    comment: text('comment'),
-    isActive: boolean('is_active').notNull().default(true),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    type: listingTypeEnum("type").notNull(),
+    condition: listingConditionEnum("condition").notNull(),
+    volumeMl: integer("volume_ml").notNull(),
+    remainingMl: integer("remaining_ml"), // only for used items
+    price: integer("price").notNull(), // kopiykas
+    quantity: integer("quantity").notNull().default(1),
+    comment: text("comment"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => ({
-    sellerActiveIdx: index('idx_listings_seller_active').on(
+    sellerActiveIdx: index("idx_listings_seller_active").on(
       table.sellerId,
       table.isActive
     ),
-    fragranceActiveIdx: index('idx_listings_fragrance_active').on(
+    fragranceActiveIdx: index("idx_listings_fragrance_active").on(
       table.fragranceId,
       table.isActive
     ),
   })
-)
+);
 
-export const listingImages = pgTable('listing_images', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  listingId: uuid('listing_id')
+export const listingImages = pgTable("listing_images", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  listingId: uuid("listing_id")
     .notNull()
-    .references(() => sellerListings.id, { onDelete: 'cascade' }),
-  url: text('url').notNull(),
-  position: integer('position').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-})
+    .references(() => sellerListings.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  position: integer("position").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
 // Relations
 export const sellerListingsRelations = relations(
@@ -208,76 +208,63 @@ export const sellerListingsRelations = relations(
     }),
     images: many(listingImages),
   })
-)
+);
 
 export const listingImagesRelations = relations(listingImages, ({ one }) => ({
   listing: one(sellerListings, {
     fields: [listingImages.listingId],
     references: [sellerListings.id],
   }),
-}))
+}));
 ```
 
 ### Zod Validation Schema
 
 ```typescript
 // src/lib/validators/listing.ts
-import { z } from 'zod'
+import { z } from "zod";
 
 export const createListingSchema = z
   .object({
-    fragranceId: z.string().uuid('Невірний ID парфуму'),
-    type: z.enum(['bottle', 'decant', 'miniature'], {
-      required_error: 'Оберіть тип',
+    fragranceId: z.string().uuid("Невірний ID парфуму"),
+    type: z.enum(["bottle", "decant", "miniature"], {
+      required_error: "Оберіть тип",
     }),
-    condition: z.enum(['new', 'used'], {
-      required_error: 'Оберіть стан',
+    condition: z.enum(["new", "used"], {
+      required_error: "Оберіть стан",
     }),
-    volumeMl: z
-      .number()
-      .int()
-      .positive('Об\'єм має бути більше 0'),
+    volumeMl: z.number().int().positive("Об'єм має бути більше 0"),
     remainingMl: z
       .number()
       .int()
-      .positive('Залишок має бути більше 0')
+      .positive("Залишок має бути більше 0")
       .optional(),
-    price: z
-      .number()
-      .int()
-      .min(100, 'Мінімальна ціна — 1 ₴'), // kopiykas
-    quantity: z
-      .number()
-      .int()
-      .min(1, 'Мінімальна кількість — 1')
-      .default(1),
-    comment: z
-      .string()
-      .max(500, 'Максимум 500 символів')
-      .optional(),
+    price: z.number().int().min(100, "Мінімальна ціна — 1 ₴"), // kopiykas
+    quantity: z.number().int().min(1, "Мінімальна кількість — 1").default(1),
+    comment: z.string().max(500, "Максимум 500 символів").optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.condition === 'used' && data.remainingMl === undefined) {
+    if (data.condition === "used" && data.remainingMl === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Вкажіть залишок для вживаного товару',
-        path: ['remainingMl'],
-      })
+        message: "Вкажіть залишок для вживаного товару",
+        path: ["remainingMl"],
+      });
     }
     if (
-      data.condition === 'used' &&
+      data.condition === "used" &&
       data.remainingMl !== undefined &&
       data.remainingMl > data.volumeMl
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Залишок не може перевищувати об\'єм',
-        path: ['remainingMl'],
-      })
+        message: "Залишок не може перевищувати об'єм",
+        path: ["remainingMl"],
+      });
     }
-  })
+  });
 
-export type CreateListingInput = z.infer<typeof createListingSchema>
+export type CreateListingInput = z.infer<typeof createListingSchema>;
 ```
 
 ### tRPC Mutation
@@ -289,22 +276,22 @@ export const sellerRouter = createTRPCRouter({
     .input(createListingSchema)
     .mutation(async ({ input, ctx }) => {
       // Verify seller role
-      if (ctx.session.user.role !== 'seller') {
+      if (ctx.session.user.role !== "seller") {
         throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Тільки продавці можуть створювати оголошення',
-        })
+          code: "FORBIDDEN",
+          message: "Тільки продавці можуть створювати оголошення",
+        });
       }
 
       // Verify fragrance exists
       const fragrance = await ctx.db.query.masterFragrances.findFirst({
         where: eq(masterFragrances.id, input.fragranceId),
-      })
+      });
       if (!fragrance) {
         throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Парфум не знайдено в каталозі',
-        })
+          code: "NOT_FOUND",
+          message: "Парфум не знайдено в каталозі",
+        });
       }
 
       // Insert listing
@@ -321,11 +308,11 @@ export const sellerRouter = createTRPCRouter({
           quantity: input.quantity,
           comment: input.comment ?? null,
         })
-        .returning()
+        .returning();
 
-      return listing
+      return listing;
     }),
-})
+});
 ```
 
 ### Price Formatting
@@ -333,25 +320,25 @@ export const sellerRouter = createTRPCRouter({
 ```typescript
 // src/lib/formatPrice.ts
 export function formatPriceFromKopiykas(kopiykas: number): string {
-  const hryvnias = Math.floor(kopiykas / 100)
-  return `${hryvnias.toLocaleString('uk-UA')}\u00A0₴`
+  const hryvnias = Math.floor(kopiykas / 100);
+  return `${hryvnias.toLocaleString("uk-UA")}\u00A0₴`;
 }
 
 export function hryvniasToKopiykas(hryvnias: number): number {
-  return Math.round(hryvnias * 100)
+  return Math.round(hryvnias * 100);
 }
 
 export function kopiyKasToHryvnias(kopiykas: number): number {
-  return kopiykas / 100
+  return kopiykas / 100;
 }
 
 export function formatPricePerMl(
   priceKopiykas: number,
   volumeMl: number
 ): string {
-  if (volumeMl <= 0) return '—'
-  const perMl = priceKopiykas / 100 / volumeMl
-  return `${perMl.toFixed(2)}\u00A0₴/мл`
+  if (volumeMl <= 0) return "—";
+  const perMl = priceKopiykas / 100 / volumeMl;
+  return `${perMl.toFixed(2)}\u00A0₴/мл`;
 }
 ```
 
@@ -359,21 +346,21 @@ export function formatPricePerMl(
 
 ```typescript
 export const listingTypeLabels: Record<string, string> = {
-  bottle: 'Флакон',
-  decant: 'Відливант',
-  miniature: 'Мініатюра',
-}
+  bottle: "Флакон",
+  decant: "Відливант",
+  miniature: "Мініатюра",
+};
 
 export const listingConditionLabels: Record<string, string> = {
-  new: 'Новий',
-  used: 'Вживаний',
-}
+  new: "Новий",
+  used: "Вживаний",
+};
 ```
 
 ### Common Decant Volumes
 
 ```typescript
-export const COMMON_DECANT_VOLUMES = [2, 3, 5, 10, 15, 20] as const
+export const COMMON_DECANT_VOLUMES = [2, 3, 5, 10, 15, 20] as const;
 ```
 
 ### Form Component Structure
@@ -399,20 +386,20 @@ export const COMMON_DECANT_VOLUMES = [2, 3, 5, 10, 15, 20] as const
       <NumberField name="volumeMl" label="Об'єм" suffix="мл" />
 
       {/* Decant: volume suggestions */}
-      {watchType === 'decant' && (
-        <DecantVolumeSuggestions onSelect={(v) => setValue('volumeMl', v)} />
+      {watchType === "decant" && (
+        <DecantVolumeSuggestions onSelect={(v) => setValue("volumeMl", v)} />
       )}
 
       {/* Used: remaining ml */}
-      {watchCondition === 'used' && (
+      {watchCondition === "used" && (
         <NumberField name="remainingMl" label="Залишилось" suffix="мл" />
       )}
 
       <PriceField name="price" label="Ціна" />
 
       {/* ₴/мл display for decants */}
-      {watchType === 'decant' && watchPrice && watchVolume && (
-        <p className="text-sm text-lichen">
+      {watchType === "decant" && watchPrice && watchVolume && (
+        <p className="text-lichen text-sm">
           {formatPricePerMl(hryvniasToKopiykas(watchPrice), watchVolume)}
         </p>
       )}
@@ -421,7 +408,7 @@ export const COMMON_DECANT_VOLUMES = [2, 3, 5, 10, 15, 20] as const
       <TextareaField name="comment" label="Коментар" maxLength={500} />
 
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Створення...' : 'Створити оголошення'}
+        {isSubmitting ? "Створення..." : "Створити оголошення"}
       </Button>
     </>
   )}

@@ -129,12 +129,12 @@ Use `'simple'` dictionary (not language-specific) since fragrance names are mult
 ### Combined Search Query (Drizzle raw SQL)
 
 ```typescript
-import { sql } from 'drizzle-orm'
+import { sql } from "drizzle-orm";
 
 // Combined FTS + trigram search for products
 const searchProducts = async (query: string, limit = 5) => {
-  const sanitized = query.replace(/[^a-zA-Zа-яА-ЯіІїЇєЄґҐ0-9\s]/g, '')
-  const tsQuery = sanitized.split(/\s+/).filter(Boolean).join(' & ')
+  const sanitized = query.replace(/[^a-zA-Zа-яА-ЯіІїЇєЄґҐ0-9\s]/g, "");
+  const tsQuery = sanitized.split(/\s+/).filter(Boolean).join(" & ");
 
   return db.execute(sql`
     SELECT
@@ -163,56 +163,56 @@ const searchProducts = async (query: string, limit = 5) => {
       OR similarity(mf.name, ${sanitized}) > 0.3
     ORDER BY rank DESC
     LIMIT ${limit}
-  `)
-}
+  `);
+};
 ```
 
 ### tRPC Router
 
 ```typescript
 // src/server/api/routers/catalog.ts
-import { z } from 'zod'
-import { createTRPCRouter, publicProcedure } from '@/server/api/trpc'
+import { z } from "zod";
+import { createTRPCRouter, publicProcedure } from "@/server/api/trpc";
 
 const searchQuerySchema = z.object({
   query: z.string().min(2).max(100),
-})
+});
 
 export const catalogRouter = createTRPCRouter({
   search: publicProcedure
     .input(searchQuerySchema)
     .query(async ({ input, ctx }) => {
-      const cacheKey = `search:${input.query.toLowerCase().trim()}`
-      const cached = await ctx.redis.get(cacheKey)
-      if (cached) return JSON.parse(cached)
+      const cacheKey = `search:${input.query.toLowerCase().trim()}`;
+      const cached = await ctx.redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
 
       const [products, brands] = await Promise.all([
         searchProducts(input.query),
         searchBrands(input.query),
-      ])
+      ]);
 
-      const result = { products, brands }
-      await ctx.redis.setex(cacheKey, 60, JSON.stringify(result))
-      return result
+      const result = { products, brands };
+      await ctx.redis.setex(cacheKey, 60, JSON.stringify(result));
+      return result;
     }),
-})
+});
 ```
 
 ### useDebounce Hook
 
 ```typescript
 // src/hooks/useDebounce.ts
-import { useState, useEffect } from 'react'
+import { useState, useEffect } from "react";
 
 export function useDebounce<T>(value: T, delay = 300): T {
-  const [debouncedValue, setDebouncedValue] = useState(value)
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedValue(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
 
-  return debouncedValue
+  return debouncedValue;
 }
 ```
 
@@ -220,34 +220,34 @@ export function useDebounce<T>(value: T, delay = 300): T {
 
 ```typescript
 // src/components/search/SearchBar.tsx
-'use client'
+"use client";
 
-import { useState, useRef } from 'react'
-import { api } from '@/trpc/react'
-import { useDebounce } from '@/hooks/useDebounce'
-import { Input } from '@/components/ui/input'
-import { SearchDropdown } from './SearchDropdown'
-import { Search, X } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useState, useRef } from "react";
+import { api } from "@/trpc/react";
+import { useDebounce } from "@/hooks/useDebounce";
+import { Input } from "@/components/ui/input";
+import { SearchDropdown } from "./SearchDropdown";
+import { Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export function SearchBar() {
-  const [query, setQuery] = useState('')
-  const [isOpen, setIsOpen] = useState(false)
-  const debouncedQuery = useDebounce(query, 300)
-  const router = useRouter()
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const debouncedQuery = useDebounce(query, 300);
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading } = api.catalog.search.useQuery(
     { query: debouncedQuery },
     { enabled: debouncedQuery.length >= 2 }
-  )
+  );
 
   const handleSubmit = () => {
     if (query.trim()) {
-      router.push(`/catalog?q=${encodeURIComponent(query.trim())}`)
-      setIsOpen(false)
+      router.push(`/catalog?q=${encodeURIComponent(query.trim())}`);
+      setIsOpen(false);
     }
-  }
+  };
 
   // ... keyboard navigation, click outside, render
 }
@@ -256,30 +256,30 @@ export function SearchBar() {
 ### Recent Searches (localStorage)
 
 ```typescript
-const RECENT_SEARCHES_KEY = 'recentSearches'
-const MAX_RECENT = 5
+const RECENT_SEARCHES_KEY = "recentSearches";
+const MAX_RECENT = 5;
 
 export function getRecentSearches(): string[] {
-  if (typeof window === 'undefined') return []
+  if (typeof window === "undefined") return [];
   try {
-    const stored = localStorage.getItem(RECENT_SEARCHES_KEY)
-    return stored ? JSON.parse(stored) : []
+    const stored = localStorage.getItem(RECENT_SEARCHES_KEY);
+    return stored ? JSON.parse(stored) : [];
   } catch {
-    return []
+    return [];
   }
 }
 
 export function addRecentSearch(query: string): void {
-  const recent = getRecentSearches().filter((s) => s !== query)
-  recent.unshift(query)
+  const recent = getRecentSearches().filter((s) => s !== query);
+  recent.unshift(query);
   localStorage.setItem(
     RECENT_SEARCHES_KEY,
     JSON.stringify(recent.slice(0, MAX_RECENT))
-  )
+  );
 }
 
 export function clearRecentSearches(): void {
-  localStorage.removeItem(RECENT_SEARCHES_KEY)
+  localStorage.removeItem(RECENT_SEARCHES_KEY);
 }
 ```
 
@@ -304,24 +304,24 @@ Use shadcn `Sheet` component with `side="top"` for full-width slide-down:
 
 ```typescript
 interface ProductSearchResult {
-  id: string
-  name: string
-  brand: string
-  concentration: string
-  imageUrl: string | null
-  hasActiveListings: boolean
-  minPriceKopiykas: number | null
+  id: string;
+  name: string;
+  brand: string;
+  concentration: string;
+  imageUrl: string | null;
+  hasActiveListings: boolean;
+  minPriceKopiykas: number | null;
 }
 
 interface BrandSearchResult {
-  id: string
-  name: string
-  productCount: number
+  id: string;
+  name: string;
+  productCount: number;
 }
 
 interface SearchResponse {
-  products: ProductSearchResult[]
-  brands: BrandSearchResult[]
+  products: ProductSearchResult[];
+  brands: BrandSearchResult[];
 }
 ```
 

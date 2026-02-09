@@ -60,7 +60,7 @@ so that disputes can be resolved quickly between parties without admin intervent
         // 5. Update order status to 'refunded'
         // 6. Emit 'dispute.resolved' → buyer email
         // 7. No rating penalty — do NOT affect seller rating
-      })
+      });
     ```
 
 - [ ] **Task 3: Propose Partial Refund Action** (AC: #3, #10)
@@ -72,24 +72,26 @@ so that disputes can be resolved quickly between parties without admin intervent
   - [ ] tRPC mutation `dispute.proposePartialRefund`:
     ```typescript
     proposePartialRefund: protectedProcedure
-      .input(z.object({
-        disputeId: z.string().uuid(),
-        amount: z.number().int().positive(), // kopiykas
-        explanation: z.string().min(20).max(2000),
-      }))
+      .input(
+        z.object({
+          disputeId: z.string().uuid(),
+          amount: z.number().int().positive(), // kopiykas
+          explanation: z.string().min(20).max(2000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Verify seller owns dispute, status is 'open'
         // 2. Verify amount <= order total
         // 3. Update dispute: status 'seller_response',
         //    seller_response = explanation, refund_amount = amount
         // 4. Emit 'dispute.seller_responded' → buyer email
-      })
+      });
     ```
   - [ ] Zod validation:
     ```typescript
     const partialRefundSchema = z.object({
-      amount: z.number().int().positive('Сума має бути більше 0'),
-      explanation: z.string().min(20, 'Мінімум 20 символів').max(2000),
+      amount: z.number().int().positive("Сума має бути більше 0"),
+      explanation: z.string().min(20, "Мінімум 20 символів").max(2000),
     });
     ```
 
@@ -101,17 +103,19 @@ so that disputes can be resolved quickly between parties without admin intervent
   - [ ] tRPC mutation `dispute.rejectWithEvidence`:
     ```typescript
     rejectWithEvidence: protectedProcedure
-      .input(z.object({
-        disputeId: z.string().uuid(),
-        response: z.string().min(20).max(2000),
-        evidenceUrls: z.array(z.string().url()).max(5),
-      }))
+      .input(
+        z.object({
+          disputeId: z.string().uuid(),
+          response: z.string().min(20).max(2000),
+          evidenceUrls: z.array(z.string().url()).max(5),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Verify seller owns dispute, status is 'open'
         // 2. Update dispute: status 'seller_response',
         //    seller_response = response, seller_evidence = evidenceUrls
         // 3. Emit 'dispute.seller_responded' → buyer email
-      })
+      });
     ```
   - [ ] Reuse presigned URL endpoint from Story 8.1 (`dispute.getUploadUrls`), with seller auth check
 
@@ -141,7 +145,7 @@ so that disputes can be resolved quickly between parties without admin intervent
         // 3. Call Monobank reverse for refund_amount
         // 4. Update dispute: status 'resolved', resolution_type 'refund_partial'
         // 5. Emit 'dispute.resolved' → both parties notified
-      })
+      });
     ```
   - [ ] `dispute.acceptSellerPosition`:
     ```typescript
@@ -152,7 +156,7 @@ so that disputes can be resolved quickly between parties without admin intervent
         // 2. Update dispute: status 'closed', resolution_type 'closed_seller'
         // 3. Update order status back to previous (completed)
         // 4. Emit 'dispute.closed' → seller notified
-      })
+      });
     ```
   - [ ] `dispute.escalate`:
     ```typescript
@@ -162,35 +166,44 @@ so that disputes can be resolved quickly between parties without admin intervent
         // 1. Verify buyer owns dispute, status is 'seller_response'
         // 2. Update dispute: status 'escalated'
         // 3. Emit 'dispute.escalated' → admin Telegram
-      })
+      });
     ```
 
 - [ ] **Task 7: Auto-Escalation BullMQ Job** (AC: #7)
   - [ ] Schedule delayed job `dispute-sla-check` when dispute is created (delay = 48h)
   - [ ] In dispute creation (Story 8.1 `dispute.create`): add BullMQ job
     ```typescript
-    await disputeQueue.add('dispute-sla-check', { disputeId }, {
-      delay: 48 * 60 * 60 * 1000, // 48 hours
-      jobId: `sla-${disputeId}`, // prevent duplicates
-    });
+    await disputeQueue.add(
+      "dispute-sla-check",
+      { disputeId },
+      {
+        delay: 48 * 60 * 60 * 1000, // 48 hours
+        jobId: `sla-${disputeId}`, // prevent duplicates
+      }
+    );
     ```
   - [ ] Worker `src/server/jobs/dispute.worker.ts`:
     ```typescript
-    const disputeWorker = new Worker('dispute', async (job) => {
-      if (job.name === 'dispute-sla-check') {
-        const dispute = await db.query.disputes.findFirst({
-          where: eq(disputes.id, job.data.disputeId),
-        });
-        if (!dispute || dispute.status !== 'open') return; // already handled
-        // Auto-escalate
-        await db.update(disputes)
-          .set({ status: 'escalated', updatedAt: new Date() })
-          .where(eq(disputes.id, dispute.id));
-        // Store seller_no_response flag
-        // Send Telegram to admin
-        // Send Telegram to seller
-      }
-    }, { connection: redis });
+    const disputeWorker = new Worker(
+      "dispute",
+      async (job) => {
+        if (job.name === "dispute-sla-check") {
+          const dispute = await db.query.disputes.findFirst({
+            where: eq(disputes.id, job.data.disputeId),
+          });
+          if (!dispute || dispute.status !== "open") return; // already handled
+          // Auto-escalate
+          await db
+            .update(disputes)
+            .set({ status: "escalated", updatedAt: new Date() })
+            .where(eq(disputes.id, dispute.id));
+          // Store seller_no_response flag
+          // Send Telegram to admin
+          // Send Telegram to seller
+        }
+      },
+      { connection: redis }
+    );
     ```
   - [ ] Remove SLA job if seller responds before deadline:
     ```typescript
@@ -203,20 +216,23 @@ so that disputes can be resolved quickly between parties without admin intervent
     ```typescript
     export async function processMonobankRefund(
       invoiceId: string,
-      amount: number, // kopiykas
+      amount: number // kopiykas
     ): Promise<{ success: boolean; error?: string }> {
-      const response = await fetch('https://api.monobank.ua/api/merchant/invoice/cancel', {
-        method: 'POST',
-        headers: {
-          'X-Token': env.MONOBANK_TOKEN,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          invoiceId,
-          extRef: crypto.randomUUID(),
-          amount, // partial refund amount in kopiykas
-        }),
-      });
+      const response = await fetch(
+        "https://api.monobank.ua/api/merchant/invoice/cancel",
+        {
+          method: "POST",
+          headers: {
+            "X-Token": env.MONOBANK_TOKEN,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            invoiceId,
+            extRef: crypto.randomUUID(),
+            amount, // partial refund amount in kopiykas
+          }),
+        }
+      );
       if (!response.ok) {
         const error = await response.text();
         return { success: false, error };
@@ -348,7 +364,7 @@ async function cancelSlaJob(disputeId: string) {
 
 ```
 open ──→ seller_response ──→ resolved (refund_full / refund_partial)
-  │            │                    
+  │            │
   │            ├──→ closed (closed_seller — buyer accepts)
   │            │
   │            └──→ escalated (buyer rejects)
@@ -391,10 +407,13 @@ src/server/jobs/dispute.worker.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

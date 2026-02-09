@@ -180,17 +180,17 @@ Card width: fills grid column. Gap between cards: 8px mobile, 12px tablet, 16px 
 ```typescript
 // src/types/catalog.ts
 export interface CatalogItem {
-  id: string
-  name: string
-  brand: string
-  slug: string
-  concentration: string
-  gender: string
-  imageUrl: string | null
-  year: number | null
-  lowestPrice: number | null  // kopiykas, null if no listings
-  sellerCount: number         // 0 if no listings
-  hasListings: boolean
+  id: string;
+  name: string;
+  brand: string;
+  slug: string;
+  concentration: string;
+  gender: string;
+  imageUrl: string | null;
+  year: number | null;
+  lowestPrice: number | null; // kopiykas, null if no listings
+  sellerCount: number; // 0 if no listings
+  hasListings: boolean;
 }
 ```
 
@@ -265,37 +265,40 @@ export default async function CatalogPage({ searchParams }: Props) {
 
 ```typescript
 // CatalogView.tsx — grid container classes
-const gridClasses = 'grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4 lg:gap-4'
-const listClasses = 'flex flex-col gap-2'
+const gridClasses =
+  "grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4 lg:gap-4";
+const listClasses = "flex flex-col gap-2";
 ```
 
 ### ViewToggle localStorage Hook
 
 ```typescript
 // src/hooks/useViewMode.ts
-'use client'
-import { useState, useEffect } from 'react'
+"use client";
+import { useState, useEffect } from "react";
 
-type ViewMode = 'grid' | 'list'
-const STORAGE_KEY = 'catalog-view-mode'
+type ViewMode = "grid" | "list";
+const STORAGE_KEY = "catalog-view-mode";
 
-export function useViewMode(defaultMode: ViewMode = 'grid'): [ViewMode, (mode: ViewMode) => void] {
-  const [mode, setMode] = useState<ViewMode>(defaultMode)
+export function useViewMode(
+  defaultMode: ViewMode = "grid"
+): [ViewMode, (mode: ViewMode) => void] {
+  const [mode, setMode] = useState<ViewMode>(defaultMode);
 
   // Read from localStorage after mount (avoid SSR mismatch)
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) as ViewMode | null
-    if (stored === 'grid' || stored === 'list') {
-      setMode(stored)
+    const stored = localStorage.getItem(STORAGE_KEY) as ViewMode | null;
+    if (stored === "grid" || stored === "list") {
+      setMode(stored);
     }
-  }, [])
+  }, []);
 
   const updateMode = (newMode: ViewMode) => {
-    setMode(newMode)
-    localStorage.setItem(STORAGE_KEY, newMode)
-  }
+    setMode(newMode);
+    localStorage.setItem(STORAGE_KEY, newMode);
+  };
 
-  return [mode, updateMode]
+  return [mode, updateMode];
 }
 ```
 
@@ -314,6 +317,7 @@ export function useViewMode(defaultMode: ViewMode = 'grid'): [ViewMode, (mode: V
 ```
 
 Pagination button style:
+
 - Active page: sage bg (#1B4D3E), cream text, border-radius pill
 - Inactive: transparent bg, dark-sage text
 - Disabled (prev on page 1, next on last): lichen text, cursor-not-allowed
@@ -342,30 +346,30 @@ Use `bg-warm-sand` for skeleton base color, `animate-pulse` for shimmer.
 ```typescript
 // src/lib/concentration.ts
 export const concentrationLabels: Record<string, string> = {
-  edt: 'Eau de Toilette',
-  edp: 'Eau de Parfum',
-  parfum: 'Parfum',
-  cologne: 'Cologne',
-  eau_fraiche: 'Eau Fraîche',
-}
+  edt: "Eau de Toilette",
+  edp: "Eau de Parfum",
+  parfum: "Parfum",
+  cologne: "Cologne",
+  eau_fraiche: "Eau Fraîche",
+};
 
 export const concentrationShortLabels: Record<string, string> = {
-  edt: 'EDT',
-  edp: 'EDP',
-  parfum: 'Parfum',
-  cologne: 'Cologne',
-  eau_fraiche: 'Fraîche',
-}
+  edt: "EDT",
+  edp: "EDP",
+  parfum: "Parfum",
+  cologne: "Cologne",
+  eau_fraiche: "Fraîche",
+};
 ```
 
 ### Gender Label Mapping
 
 ```typescript
 export const genderLabels: Record<string, string> = {
-  masculine: 'Чоловічий',
-  feminine: 'Жіночий',
-  unisex: 'Унісекс',
-}
+  masculine: "Чоловічий",
+  feminine: "Жіночий",
+  unisex: "Унісекс",
+};
 ```
 
 ### Performance Budget
@@ -408,5 +412,7 @@ export const genderLabels: Record<string, string> = {
 ## Dev Agent Record
 
 ### Agent Model Used
+
 ### Completion Notes List
+
 ### File List

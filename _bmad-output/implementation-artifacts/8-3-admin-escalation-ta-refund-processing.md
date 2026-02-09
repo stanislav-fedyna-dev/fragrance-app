@@ -37,17 +37,21 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
   - [ ] Define `refundStatusEnum` pgEnum: `['pending', 'success', 'failed']`
   - [ ] Define `refunds` table:
     ```typescript
-    export const refunds = pgTable('refunds', {
-      id: uuid('id').defaultRandom().primaryKey(),
-      disputeId: uuid('dispute_id').notNull().references(() => disputes.id),
-      orderId: uuid('order_id').notNull().references(() => orders.id),
-      amount: integer('amount').notNull(), // kopiykas
-      status: refundStatusEnum('status').notNull().default('pending'),
-      monobankRef: text('monobank_ref'),
-      attempts: integer('attempts').notNull().default(0),
-      lastError: text('last_error'),
-      createdAt: timestamp('created_at').defaultNow().notNull(),
-      completedAt: timestamp('completed_at'),
+    export const refunds = pgTable("refunds", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      disputeId: uuid("dispute_id")
+        .notNull()
+        .references(() => disputes.id),
+      orderId: uuid("order_id")
+        .notNull()
+        .references(() => orders.id),
+      amount: integer("amount").notNull(), // kopiykas
+      status: refundStatusEnum("status").notNull().default("pending"),
+      monobankRef: text("monobank_ref"),
+      attempts: integer("attempts").notNull().default(0),
+      lastError: text("last_error"),
+      createdAt: timestamp("created_at").defaultNow().notNull(),
+      completedAt: timestamp("completed_at"),
     });
     ```
   - [ ] Define relations: refund → dispute, refund → order
@@ -60,16 +64,18 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
   - [ ] tRPC query `admin.disputes.getEscalated`:
     ```typescript
     getEscalated: adminProcedure
-      .input(z.object({
-        cursor: z.string().uuid().optional(),
-        limit: z.number().int().min(1).max(50).default(20),
-      }))
+      .input(
+        z.object({
+          cursor: z.string().uuid().optional(),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
       .query(async ({ ctx, input }) => {
         // Fetch disputes where status = 'escalated'
         // Join order, buyer user, seller user
         // Sort by created_at asc (longest in escalation first)
         // Include: refund_failed flag check
-      })
+      });
     ```
   - [ ] Table columns:
     - Order # — link to admin order detail
@@ -105,10 +111,12 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
   - [ ] tRPC mutation `admin.disputes.resolveRefundFull`:
     ```typescript
     resolveRefundFull: adminProcedure
-      .input(z.object({
-        disputeId: z.string().uuid(),
-        resolution: z.string().min(10).max(2000),
-      }))
+      .input(
+        z.object({
+          disputeId: z.string().uuid(),
+          resolution: z.string().min(10).max(2000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Fetch dispute, verify status is 'escalated'
         // 2. Create refunds record (status pending, amount = order total)
@@ -118,7 +126,7 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
         //    refund_amount = order.totalAmount
         // 5. Update order status to 'refunded'
         // 6. Emit notifications: buyer email + seller Telegram
-      })
+      });
     ```
 
 - [ ] **Task 5: Refund to Buyer — Partial** (AC: #4, #8, #10)
@@ -129,18 +137,20 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
   - [ ] tRPC mutation `admin.disputes.resolveRefundPartial`:
     ```typescript
     resolveRefundPartial: adminProcedure
-      .input(z.object({
-        disputeId: z.string().uuid(),
-        amount: z.number().int().positive(),
-        resolution: z.string().min(10).max(2000),
-      }))
+      .input(
+        z.object({
+          disputeId: z.string().uuid(),
+          amount: z.number().int().positive(),
+          resolution: z.string().min(10).max(2000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Verify dispute escalated, amount <= order total
         // 2. Create refunds record (status pending, amount)
         // 3. Enqueue 'process-refund' job
         // 4. Update dispute: resolved, refund_partial, amount, resolution
         // 5. Notify both parties
-      })
+      });
     ```
 
 - [ ] **Task 6: Close in Seller's Favor** (AC: #5, #8, #10)
@@ -150,83 +160,109 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
   - [ ] tRPC mutation `admin.disputes.closeForSeller`:
     ```typescript
     closeForSeller: adminProcedure
-      .input(z.object({
-        disputeId: z.string().uuid(),
-        resolution: z.string().min(10).max(2000),
-      }))
+      .input(
+        z.object({
+          disputeId: z.string().uuid(),
+          resolution: z.string().min(10).max(2000),
+        })
+      )
       .mutation(async ({ ctx, input }) => {
         // 1. Verify dispute escalated
         // 2. Update dispute: status 'closed', resolution_type 'closed_seller',
         //    resolution, resolved_by = admin.id
         // 3. Revert order status from 'dispute' to 'completed'
         // 4. Notify both: buyer email + seller Telegram
-      })
+      });
     ```
 
 - [ ] **Task 7: Monobank Refund BullMQ Job with Retry** (AC: #6, #7)
   - [ ] Create/extend `src/server/jobs/refund.worker.ts`
   - [ ] Job `process-refund`:
+
     ```typescript
-    const refundWorker = new Worker('refund', async (job) => {
-      if (job.name === 'process-refund') {
-        const { refundId } = job.data;
-        const refund = await db.query.refunds.findFirst({
-          where: eq(refunds.id, refundId),
-          with: { order: true },
-        });
-        if (!refund || refund.status === 'success') return;
+    const refundWorker = new Worker(
+      "refund",
+      async (job) => {
+        if (job.name === "process-refund") {
+          const { refundId } = job.data;
+          const refund = await db.query.refunds.findFirst({
+            where: eq(refunds.id, refundId),
+            with: { order: true },
+          });
+          if (!refund || refund.status === "success") return;
 
-        // Increment attempts
-        await db.update(refunds)
-          .set({ attempts: refund.attempts + 1 })
-          .where(eq(refunds.id, refundId));
+          // Increment attempts
+          await db
+            .update(refunds)
+            .set({ attempts: refund.attempts + 1 })
+            .where(eq(refunds.id, refundId));
 
-        const result = await processMonobankRefund(
-          refund.order.monobankInvoiceId,
-          refund.amount,
-        );
+          const result = await processMonobankRefund(
+            refund.order.monobankInvoiceId,
+            refund.amount
+          );
 
-        if (result.success) {
-          await db.update(refunds).set({
-            status: 'success',
-            monobankRef: result.ref,
-            completedAt: new Date(),
-          }).where(eq(refunds.id, refundId));
-        } else {
-          await db.update(refunds).set({
-            lastError: result.error,
-          }).where(eq(refunds.id, refundId));
-          throw new Error(result.error); // triggers BullMQ retry
+          if (result.success) {
+            await db
+              .update(refunds)
+              .set({
+                status: "success",
+                monobankRef: result.ref,
+                completedAt: new Date(),
+              })
+              .where(eq(refunds.id, refundId));
+          } else {
+            await db
+              .update(refunds)
+              .set({
+                lastError: result.error,
+              })
+              .where(eq(refunds.id, refundId));
+            throw new Error(result.error); // triggers BullMQ retry
+          }
         }
+      },
+      {
+        connection: redis,
       }
-    }, {
-      connection: redis,
-    });
+    );
     ```
+
   - [ ] Queue configuration with exponential backoff:
     ```typescript
-    await refundQueue.add('process-refund', { refundId }, {
-      attempts: 3,
-      backoff: {
-        type: 'exponential',
-        delay: 5 * 60 * 1000, // 5 minutes initial → 15m → 45m
-      },
-    });
+    await refundQueue.add(
+      "process-refund",
+      { refundId },
+      {
+        attempts: 3,
+        backoff: {
+          type: "exponential",
+          delay: 5 * 60 * 1000, // 5 minutes initial → 15m → 45m
+        },
+      }
+    );
     ```
   - [ ] On final failure (3rd attempt fails): send Sentry alert + update refund status to `failed`
   - [ ] Failed event handler:
     ```typescript
-    refundWorker.on('failed', async (job, err) => {
+    refundWorker.on("failed", async (job, err) => {
       if (job && job.attemptsMade >= 3) {
         const { refundId } = job.data;
-        await db.update(refunds).set({ status: 'failed' })
+        await db
+          .update(refunds)
+          .set({ status: "failed" })
           .where(eq(refunds.id, refundId));
         // Sentry alert
-        Sentry.captureException(new Error(`Refund failed after 3 attempts: ${refundId}`), {
-          extra: { refundId, error: err.message },
-        });
+        Sentry.captureException(
+          new Error(`Refund failed after 3 attempts: ${refundId}`),
+          {
+            extra: { refundId, error: err.message },
+          }
+        );
         // Admin notification
-        await sendAdminTelegram(`⚠️ Повернення коштів не вдалося для спору. Refund ID: ${refundId}`);
+        await sendAdminTelegram(
+          `⚠️ Повернення коштів не вдалося для спору. Refund ID: ${refundId}`
+        );
       }
     });
     ```
@@ -244,7 +280,7 @@ so that disputes are fairly resolved and buyers receive refunds without manual p
         // 1. Find failed refund for dispute
         // 2. Create new refunds record with same amount
         // 3. Enqueue new process-refund job
-      })
+      });
     ```
 
 - [ ] **Task 9: Evidence Comparison Component** (AC: #2)
@@ -332,14 +368,14 @@ interface TimelineEvent {
 
 function buildDisputeTimeline(dispute: DisputeDetail, order: OrderDetail): TimelineEvent[] {
   const events: TimelineEvent[] = [];
-  
+
   events.push({
     label: 'Замовлення оформлено',
     timestamp: order.createdAt,
     actor: 'buyer',
     icon: <ShoppingCart className="h-4 w-4" />,
   });
-  
+
   if (order.deliveredAt) {
     events.push({
       label: 'Замовлення доставлено',
@@ -348,7 +384,7 @@ function buildDisputeTimeline(dispute: DisputeDetail, order: OrderDetail): Timel
       icon: <Package className="h-4 w-4" />,
     });
   }
-  
+
   events.push({
     label: 'Спір відкрито',
     description: `Тип: ${disputeTypeLabels[dispute.type]}`,
@@ -356,7 +392,7 @@ function buildDisputeTimeline(dispute: DisputeDetail, order: OrderDetail): Timel
     actor: 'buyer',
     icon: <AlertTriangle className="h-4 w-4" />,
   });
-  
+
   if (dispute.sellerResponse) {
     events.push({
       label: 'Відповідь продавця',
@@ -366,7 +402,7 @@ function buildDisputeTimeline(dispute: DisputeDetail, order: OrderDetail): Timel
       icon: <MessageSquare className="h-4 w-4" />,
     });
   }
-  
+
   if (dispute.status === 'escalated') {
     events.push({
       label: 'Ескальовано до адміністрації',
@@ -375,7 +411,7 @@ function buildDisputeTimeline(dispute: DisputeDetail, order: OrderDetail): Timel
       icon: <ShieldAlert className="h-4 w-4" />,
     });
   }
-  
+
   return events.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 }
 ```
@@ -443,7 +479,7 @@ function ResolutionDialog({
 const REFUND_JOB_OPTIONS = {
   attempts: 3,
   backoff: {
-    type: 'exponential' as const,
+    type: "exponential" as const,
     delay: 5 * 60 * 1000, // 5 minutes base
   },
   removeOnComplete: false, // keep for audit trail
@@ -454,25 +490,22 @@ const REFUND_JOB_OPTIONS = {
 ### Sentry Integration for Failed Refunds
 
 ```typescript
-import * as Sentry from '@sentry/nextjs';
+import * as Sentry from "@sentry/nextjs";
 
 // After 3rd failure
-Sentry.captureException(
-  new Error(`Monobank refund failed after 3 attempts`),
-  {
-    tags: {
-      type: 'refund_failure',
-      disputeId: refund.disputeId,
-    },
-    extra: {
-      refundId: refund.id,
-      orderId: refund.orderId,
-      amount: refund.amount,
-      lastError: refund.lastError,
-      attempts: refund.attempts,
-    },
+Sentry.captureException(new Error(`Monobank refund failed after 3 attempts`), {
+  tags: {
+    type: "refund_failure",
+    disputeId: refund.disputeId,
   },
-);
+  extra: {
+    refundId: refund.id,
+    orderId: refund.orderId,
+    amount: refund.amount,
+    lastError: refund.lastError,
+    attempts: refund.attempts,
+  },
+});
 ```
 
 ### Anti-Patterns to Avoid
@@ -514,10 +547,13 @@ src/server/jobs/refund.worker.ts
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->

@@ -145,77 +145,78 @@ so that I can narrow down results and find the best option faster.
 ### URL Search Params Strategy
 
 All filter state lives in URL search params. No client-side state store needed. This ensures:
+
 - Shareable URLs with filters applied
 - Browser back/forward works naturally
 - SSR-compatible (params available in `searchParams` prop)
 
 ```typescript
 // src/lib/catalogParams.ts
-import { z } from 'zod'
+import { z } from "zod";
 
 export const sortOptions = [
-  'recommended',
-  'price_asc',
-  'price_desc',
-  'rating_desc',
-  'newest',
-  'price_per_ml_asc',
-] as const
+  "recommended",
+  "price_asc",
+  "price_desc",
+  "rating_desc",
+  "newest",
+  "price_per_ml_asc",
+] as const;
 
-export type SortOption = (typeof sortOptions)[number]
+export type SortOption = (typeof sortOptions)[number];
 
 export const catalogFiltersSchema = z.object({
   brands: z.array(z.string()).default([]),
   minPrice: z.coerce.number().int().nonnegative().optional(), // kopiykas
   maxPrice: z.coerce.number().int().nonnegative().optional(), // kopiykas
-  gender: z.enum(['male', 'female', 'unisex']).optional(),
-  types: z.array(z.enum(['bottle', 'decant', 'miniature'])).default([]),
+  gender: z.enum(["male", "female", "unisex"]).optional(),
+  types: z.array(z.enum(["bottle", "decant", "miniature"])).default([]),
   minVolume: z.coerce.number().int().nonnegative().optional(),
   maxVolume: z.coerce.number().int().nonnegative().optional(),
   minRating: z.coerce.number().min(0).max(5).optional(),
-  sort: z.enum(sortOptions).default('recommended'),
+  sort: z.enum(sortOptions).default("recommended"),
   q: z.string().optional(),
   page: z.coerce.number().int().positive().default(1),
-})
+});
 
-export type CatalogFilters = z.infer<typeof catalogFiltersSchema>
+export type CatalogFilters = z.infer<typeof catalogFiltersSchema>;
 
 export function parseCatalogParams(
   searchParams: URLSearchParams
 ): CatalogFilters {
   return catalogFiltersSchema.parse({
-    brands: searchParams.get('brand')?.split(',').filter(Boolean) ?? [],
-    minPrice: searchParams.get('minPrice') ?? undefined,
-    maxPrice: searchParams.get('maxPrice') ?? undefined,
-    gender: searchParams.get('gender') ?? undefined,
-    types: searchParams.get('type')?.split(',').filter(Boolean) ?? [],
-    minVolume: searchParams.get('minVolume') ?? undefined,
-    maxVolume: searchParams.get('maxVolume') ?? undefined,
-    minRating: searchParams.get('minRating') ?? undefined,
-    sort: searchParams.get('sort') ?? 'recommended',
-    q: searchParams.get('q') ?? undefined,
-    page: searchParams.get('page') ?? 1,
-  })
+    brands: searchParams.get("brand")?.split(",").filter(Boolean) ?? [],
+    minPrice: searchParams.get("minPrice") ?? undefined,
+    maxPrice: searchParams.get("maxPrice") ?? undefined,
+    gender: searchParams.get("gender") ?? undefined,
+    types: searchParams.get("type")?.split(",").filter(Boolean) ?? [],
+    minVolume: searchParams.get("minVolume") ?? undefined,
+    maxVolume: searchParams.get("maxVolume") ?? undefined,
+    minRating: searchParams.get("minRating") ?? undefined,
+    sort: searchParams.get("sort") ?? "recommended",
+    q: searchParams.get("q") ?? undefined,
+    page: searchParams.get("page") ?? 1,
+  });
 }
 
 export function serializeCatalogParams(
   filters: Partial<CatalogFilters>
 ): string {
-  const params = new URLSearchParams()
-  if (filters.brands?.length) params.set('brand', filters.brands.join(','))
-  if (filters.minPrice) params.set('minPrice', String(filters.minPrice))
-  if (filters.maxPrice) params.set('maxPrice', String(filters.maxPrice))
-  if (filters.gender) params.set('gender', filters.gender)
-  if (filters.types?.length) params.set('type', filters.types.join(','))
-  if (filters.minVolume) params.set('minVolume', String(filters.minVolume))
-  if (filters.maxVolume) params.set('maxVolume', String(filters.maxVolume))
-  if (filters.minRating) params.set('minRating', String(filters.minRating))
-  if (filters.sort && filters.sort !== 'recommended')
-    params.set('sort', filters.sort)
-  if (filters.q) params.set('q', filters.q)
+  const params = new URLSearchParams();
+  if (filters.brands?.length) params.set("brand", filters.brands.join(","));
+  if (filters.minPrice) params.set("minPrice", String(filters.minPrice));
+  if (filters.maxPrice) params.set("maxPrice", String(filters.maxPrice));
+  if (filters.gender) params.set("gender", filters.gender);
+  if (filters.types?.length) params.set("type", filters.types.join(","));
+  if (filters.minVolume) params.set("minVolume", String(filters.minVolume));
+  if (filters.maxVolume) params.set("maxVolume", String(filters.maxVolume));
+  if (filters.minRating) params.set("minRating", String(filters.minRating));
+  if (filters.sort && filters.sort !== "recommended")
+    params.set("sort", filters.sort);
+  if (filters.q) params.set("q", filters.q);
   if (filters.page && filters.page > 1)
-    params.set('page', String(filters.page))
-  return params.toString()
+    params.set("page", String(filters.page));
+  return params.toString();
 }
 ```
 
@@ -223,51 +224,51 @@ export function serializeCatalogParams(
 
 ```typescript
 // src/hooks/useCatalogFilters.ts
-'use client'
+"use client";
 
-import { useSearchParams, useRouter, usePathname } from 'next/navigation'
-import { useCallback, useMemo } from 'react'
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import { useCallback, useMemo } from "react";
 import {
   parseCatalogParams,
   serializeCatalogParams,
   type CatalogFilters,
-} from '@/lib/catalogParams'
+} from "@/lib/catalogParams";
 
 export function useCatalogFilters() {
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  const pathname = usePathname()
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
 
   const filters = useMemo(
     () => parseCatalogParams(searchParams),
     [searchParams]
-  )
+  );
 
   const setFilter = useCallback(
     <K extends keyof CatalogFilters>(key: K, value: CatalogFilters[K]) => {
-      const updated = { ...filters, [key]: value, page: 1 } // reset page on filter change
-      const qs = serializeCatalogParams(updated)
-      router.push(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false })
+      const updated = { ...filters, [key]: value, page: 1 }; // reset page on filter change
+      const qs = serializeCatalogParams(updated);
+      router.push(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
     },
     [filters, router, pathname]
-  )
+  );
 
   const resetFilters = useCallback(() => {
-    router.push('/catalog')
-  }, [router])
+    router.push("/catalog");
+  }, [router]);
 
   const activeFilterCount = useMemo(() => {
-    let count = 0
-    if (filters.brands.length) count++
-    if (filters.minPrice || filters.maxPrice) count++
-    if (filters.gender) count++
-    if (filters.types.length) count++
-    if (filters.minVolume || filters.maxVolume) count++
-    if (filters.minRating) count++
-    return count
-  }, [filters])
+    let count = 0;
+    if (filters.brands.length) count++;
+    if (filters.minPrice || filters.maxPrice) count++;
+    if (filters.gender) count++;
+    if (filters.types.length) count++;
+    if (filters.minVolume || filters.maxVolume) count++;
+    if (filters.minRating) count++;
+    return count;
+  }, [filters]);
 
-  return { filters, setFilter, resetFilters, activeFilterCount }
+  return { filters, setFilter, resetFilters, activeFilterCount };
 }
 ```
 
@@ -275,33 +276,33 @@ export function useCatalogFilters() {
 
 ```typescript
 export const sortLabels: Record<SortOption, string> = {
-  recommended: 'Рекомендовані',
-  price_asc: 'Ціна ↑',
-  price_desc: 'Ціна ↓',
-  rating_desc: 'Рейтинг',
-  newest: 'Новинки',
-  price_per_ml_asc: '₴/мл',
-}
+  recommended: "Рекомендовані",
+  price_asc: "Ціна ↑",
+  price_desc: "Ціна ↓",
+  rating_desc: "Рейтинг",
+  newest: "Новинки",
+  price_per_ml_asc: "₴/мл",
+};
 ```
 
 ### Gender Labels Mapping
 
 ```typescript
 export const genderLabels: Record<string, string> = {
-  male: 'Чоловічі',
-  female: 'Жіночі',
-  unisex: 'Унісекс',
-}
+  male: "Чоловічі",
+  female: "Жіночі",
+  unisex: "Унісекс",
+};
 ```
 
 ### Type Labels Mapping
 
 ```typescript
 export const typeLabels: Record<string, string> = {
-  bottle: 'Флакон',
-  decant: 'Відливант',
-  miniature: 'Мініатюра',
-}
+  bottle: "Флакон",
+  decant: "Відливант",
+  miniature: "Мініатюра",
+};
 ```
 
 ### Price Input — Kopiykas Conversion
@@ -310,8 +311,8 @@ Users enter price in hryvnias (e.g., "500"), stored as kopiykas (50000):
 
 ```typescript
 // User input: 500 (₴) → URL param: 50000 (kopiykas)
-const toPriceKopiykas = (hryvnias: number) => hryvnias * 100
-const fromPriceKopiykas = (kopiykas: number) => kopiykas / 100
+const toPriceKopiykas = (hryvnias: number) => hryvnias * 100;
+const fromPriceKopiykas = (kopiykas: number) => kopiykas / 100;
 
 // Display in input: show hryvnias
 // Store in URL: kopiykas
@@ -320,34 +321,34 @@ const fromPriceKopiykas = (kopiykas: number) => kopiykas / 100
 ### Drizzle Dynamic Filter Query
 
 ```typescript
-import { and, gte, lte, inArray, eq, sql } from 'drizzle-orm'
+import { and, gte, lte, inArray, eq, sql } from "drizzle-orm";
 
 function buildFilterConditions(filters: CatalogFilters) {
-  const conditions = []
+  const conditions = [];
 
   if (filters.brands.length > 0) {
-    conditions.push(inArray(masterFragrances.brand, filters.brands))
+    conditions.push(inArray(masterFragrances.brand, filters.brands));
   }
   if (filters.minPrice !== undefined) {
-    conditions.push(gte(sellerListings.price, filters.minPrice))
+    conditions.push(gte(sellerListings.price, filters.minPrice));
   }
   if (filters.maxPrice !== undefined) {
-    conditions.push(lte(sellerListings.price, filters.maxPrice))
+    conditions.push(lte(sellerListings.price, filters.maxPrice));
   }
   if (filters.gender) {
-    conditions.push(eq(masterFragrances.gender, filters.gender))
+    conditions.push(eq(masterFragrances.gender, filters.gender));
   }
   if (filters.types.length > 0) {
-    conditions.push(inArray(sellerListings.type, filters.types))
+    conditions.push(inArray(sellerListings.type, filters.types));
   }
   if (filters.minVolume !== undefined) {
-    conditions.push(gte(sellerListings.volumeMl, filters.minVolume))
+    conditions.push(gte(sellerListings.volumeMl, filters.minVolume));
   }
   if (filters.maxVolume !== undefined) {
-    conditions.push(lte(sellerListings.volumeMl, filters.maxVolume))
+    conditions.push(lte(sellerListings.volumeMl, filters.maxVolume));
   }
 
-  return conditions.length > 0 ? and(...conditions) : undefined
+  return conditions.length > 0 ? and(...conditions) : undefined;
 }
 ```
 
@@ -359,26 +360,30 @@ const saveScrollPosition = () => {
   sessionStorage.setItem(
     `catalog-scroll-${window.location.search}`,
     String(window.scrollY)
-  )
-}
+  );
+};
 
 // Restore on mount
 useEffect(() => {
   const saved = sessionStorage.getItem(
     `catalog-scroll-${window.location.search}`
-  )
+  );
   if (saved) {
-    window.scrollTo(0, parseInt(saved, 10))
-    sessionStorage.removeItem(`catalog-scroll-${window.location.search}`)
+    window.scrollTo(0, parseInt(saved, 10));
+    sessionStorage.removeItem(`catalog-scroll-${window.location.search}`);
   }
-}, [])
+}, []);
 ```
 
 ### Catalog Page Layout
 
 ```tsx
 // src/app/(public)/catalog/page.tsx
-export default function CatalogPage({ searchParams }: { searchParams: Record<string, string> }) {
+export default function CatalogPage({
+  searchParams,
+}: {
+  searchParams: Record<string, string>;
+}) {
   return (
     <div className="container mx-auto px-4">
       {/* Mobile: pills + sort */}
@@ -389,13 +394,13 @@ export default function CatalogPage({ searchParams }: { searchParams: Record<str
 
       <div className="flex gap-6">
         {/* Desktop: sidebar */}
-        <aside className="hidden md:block w-[280px] shrink-0">
+        <aside className="hidden w-[280px] shrink-0 md:block">
           <FilterPanel />
         </aside>
 
         {/* Main content */}
         <main className="flex-1">
-          <div className="hidden md:flex justify-end mb-4">
+          <div className="mb-4 hidden justify-end md:flex">
             <SortSelect />
           </div>
           <ProductGrid />
@@ -403,7 +408,7 @@ export default function CatalogPage({ searchParams }: { searchParams: Record<str
         </main>
       </div>
     </div>
-  )
+  );
 }
 ```
 

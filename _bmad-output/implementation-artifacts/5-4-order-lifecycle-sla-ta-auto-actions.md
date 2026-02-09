@@ -41,14 +41,15 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 - [ ] **Task 1: Order State Machine** (AC: #4)
   - [ ] Create `src/server/services/orderStateMachine.ts`
   - [ ] Define valid transitions map:
+
     ```typescript
     const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-      pending_payment: ['pending_confirmation'],
-      pending_confirmation: ['confirmed', 'rejected', 'cancelled'],
-      confirmed: ['shipped', 'cancelled'],
-      shipped: ['in_transit'],
-      in_transit: ['delivered'],
-      delivered: ['completed'],
+      pending_payment: ["pending_confirmation"],
+      pending_confirmation: ["confirmed", "rejected", "cancelled"],
+      confirmed: ["shipped", "cancelled"],
+      shipped: ["in_transit"],
+      in_transit: ["delivered"],
+      delivered: ["completed"],
       completed: [],
       rejected: [],
       cancelled: [],
@@ -56,43 +57,53 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 
     // Dispute can be opened from any active status
     const ACTIVE_STATUSES: OrderStatus[] = [
-      'pending_confirmation', 'confirmed', 'shipped', 'in_transit', 'delivered',
+      "pending_confirmation",
+      "confirmed",
+      "shipped",
+      "in_transit",
+      "delivered",
     ];
     ```
+
   - [ ] Implement `transitionOrder(orderId, fromStatus, toStatus, eventData, tx)`:
+
     ```typescript
     export async function transitionOrder(
       orderId: string,
       toStatus: OrderStatus,
       eventType: string,
       eventData: Record<string, unknown>,
-      tx: DrizzleTransaction,
+      tx: DrizzleTransaction
     ) {
       // 1. Fetch current order status with FOR UPDATE lock
       const [order] = await tx
         .select()
         .from(orders)
         .where(eq(orders.id, orderId))
-        .for('update');
+        .for("update");
 
-      if (!order) throw new Error('Order not found');
+      if (!order) throw new Error("Order not found");
 
       // 2. Validate transition
       const allowed = VALID_TRANSITIONS[order.status] ?? [];
-      const isDispute = toStatus === 'dispute' && ACTIVE_STATUSES.includes(order.status);
+      const isDispute =
+        toStatus === "dispute" && ACTIVE_STATUSES.includes(order.status);
 
       if (!allowed.includes(toStatus) && !isDispute) {
         throw new TRPCError({
-          code: 'BAD_REQUEST',
+          code: "BAD_REQUEST",
           message: `Invalid transition: ${order.status} → ${toStatus}`,
         });
       }
 
       // 3. Update order status
-      await tx.update(orders).set({
-        status: toStatus,
-        updatedAt: new Date(),
-      }).where(eq(orders.id, orderId));
+      await tx
+        .update(orders)
+        .set({
+          status: toStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, orderId));
 
       // 4. Create order_events record
       await tx.insert(orderEvents).values({
@@ -104,13 +115,14 @@ so that orders are processed timely, buyers and sellers are held accountable, an
       return order;
     }
     ```
+
   - [ ] All order transitions must go through this function (no direct status updates)
 
 - [ ] **Task 2: Confirm SLA Job (24h Auto-Cancel)** (AC: #1, #6)
   - [ ] Schedule `check-confirm-sla` job when order enters `pending_confirmation`:
     ```typescript
     await ordersQueue.add(
-      'check-confirm-sla',
+      "check-confirm-sla",
       { orderId },
       {
         delay: 24 * 60 * 60 * 1000, // 24 hours
@@ -121,25 +133,35 @@ so that orders are processed timely, buyers and sellers are held accountable, an
     );
     ```
   - [ ] Worker handler in `src/server/jobs/orders.worker.ts`:
+
     ```typescript
-    if (job.name === 'check-confirm-sla') {
+    if (job.name === "check-confirm-sla") {
       const { orderId } = job.data;
       await db.transaction(async (tx) => {
         const [order] = await tx
           .select()
           .from(orders)
-          .where(and(
-            eq(orders.id, orderId),
-            eq(orders.status, 'pending_confirmation'),
-          ))
-          .for('update');
+          .where(
+            and(
+              eq(orders.id, orderId),
+              eq(orders.status, "pending_confirmation")
+            )
+          )
+          .for("update");
 
         if (!order) return; // Already confirmed/rejected/cancelled
 
         // Auto-cancel
-        await transitionOrder(orderId, 'cancelled', 'auto_cancelled', {
-          reason: 'Автоматично скасовано: продавець не підтвердив протягом 24 годин',
-        }, tx);
+        await transitionOrder(
+          orderId,
+          "cancelled",
+          "auto_cancelled",
+          {
+            reason:
+              "Автоматично скасовано: продавець не підтвердив протягом 24 годин",
+          },
+          tx
+        );
 
         // Refund
         const payment = await tx.query.payments.findFirst({
@@ -149,8 +171,8 @@ so that orders are processed timely, buyers and sellers are held accountable, an
           await refundInvoice(payment.monobankInvoiceId);
           await tx.insert(paymentEvents).values({
             paymentId: payment.id,
-            type: 'refund_auto_cancel',
-            data: { reason: 'Seller did not confirm within 24h' },
+            type: "refund_auto_cancel",
+            data: { reason: "Seller did not confirm within 24h" },
           });
         }
 
@@ -161,9 +183,10 @@ so that orders are processed timely, buyers and sellers are held accountable, an
       });
 
       // Emit event (outside transaction)
-      eventBus.emit('order.cancelled', { orderId, reason: 'auto_cancel_24h' });
+      eventBus.emit("order.cancelled", { orderId, reason: "auto_cancel_24h" });
     }
     ```
+
   - [ ] Cancel job if order is confirmed/rejected before 24h:
     ```typescript
     await ordersQueue.remove(`confirm-sla-${orderId}`);
@@ -172,30 +195,34 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 - [ ] **Task 3: Ship SLA Job (48h Warning)** (AC: #2)
   - [ ] `check-ship-sla` already scheduled in Story 5.2 (confirm flow)
   - [ ] Worker handler:
+
     ```typescript
-    if (job.name === 'check-ship-sla') {
+    if (job.name === "check-ship-sla") {
       const { orderId, sellerId } = job.data;
       const [order] = await db
         .select()
         .from(orders)
-        .where(and(
-          eq(orders.id, orderId),
-          eq(orders.status, 'confirmed'), // Only if still confirmed
-        ));
+        .where(
+          and(
+            eq(orders.id, orderId),
+            eq(orders.status, "confirmed") // Only if still confirmed
+          )
+        );
 
       if (!order) return; // Already shipped or cancelled
 
       // Create order_events record
       await db.insert(orderEvents).values({
         orderId,
-        type: 'ship_sla_breached',
-        data: { message: 'Seller has not shipped within 48 hours' },
+        type: "ship_sla_breached",
+        data: { message: "Seller has not shipped within 48 hours" },
       });
 
       // Emit event for admin notification
-      eventBus.emit('order.ship_sla_breached', { orderId, sellerId });
+      eventBus.emit("order.ship_sla_breached", { orderId, sellerId });
     }
     ```
+
   - [ ] In buyer order detail page: if `order_events` contains `ship_sla_breached` → show warning: "Продавець затримує відправку" (amber alert)
   - [ ] Cancel job when order is shipped (Story 5.3 handles this)
 
@@ -203,7 +230,7 @@ so that orders are processed timely, buyers and sellers are held accountable, an
   - [ ] Schedule `auto-confirm-delivery` when order transitions to `delivered`:
     ```typescript
     await ordersQueue.add(
-      'auto-confirm-delivery',
+      "auto-confirm-delivery",
       { orderId },
       {
         delay: 72 * 60 * 60 * 1000, // 72 hours
@@ -214,14 +241,20 @@ so that orders are processed timely, buyers and sellers are held accountable, an
     ```
   - [ ] Worker handler:
     ```typescript
-    if (job.name === 'auto-confirm-delivery') {
+    if (job.name === "auto-confirm-delivery") {
       const { orderId } = job.data;
       await db.transaction(async (tx) => {
-        await transitionOrder(orderId, 'completed', 'auto_completed', {
-          reason: 'Автоматично підтверджено отримання через 72 години',
-        }, tx);
+        await transitionOrder(
+          orderId,
+          "completed",
+          "auto_completed",
+          {
+            reason: "Автоматично підтверджено отримання через 72 години",
+          },
+          tx
+        );
       });
-      eventBus.emit('order.completed', { orderId, auto: true });
+      eventBus.emit("order.completed", { orderId, auto: true });
     }
     ```
   - [ ] Cancel job if buyer manually confirms receipt:
@@ -232,6 +265,7 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 
 - [ ] **Task 5: Buyer Cancel Feature** (AC: #5)
   - [ ] Add `order.buyerCancel` tRPC mutation:
+
     ```typescript
     buyerCancel: protectedProcedure
       .input(z.object({ orderId: z.string().uuid() }))
@@ -240,29 +274,37 @@ so that orders are processed timely, buyers and sellers are held accountable, an
           const [order] = await tx
             .select()
             .from(orders)
-            .where(and(
-              eq(orders.id, input.orderId),
-              eq(orders.buyerId, ctx.session.user.id),
-              eq(orders.status, 'pending_confirmation'),
-            ))
-            .for('update');
+            .where(
+              and(
+                eq(orders.id, input.orderId),
+                eq(orders.buyerId, ctx.session.user.id),
+                eq(orders.status, "pending_confirmation")
+              )
+            )
+            .for("update");
 
-          if (!order) throw new TRPCError({ code: 'NOT_FOUND' });
+          if (!order) throw new TRPCError({ code: "NOT_FOUND" });
 
           // Check 1-hour window
           const hoursSinceCreation =
             (Date.now() - order.createdAt.getTime()) / (1000 * 60 * 60);
           if (hoursSinceCreation > 1) {
             throw new TRPCError({
-              code: 'FORBIDDEN',
-              message: 'Скасування можливе лише протягом 1 години після оплати',
+              code: "FORBIDDEN",
+              message: "Скасування можливе лише протягом 1 години після оплати",
             });
           }
 
           // Cancel order
-          await transitionOrder(input.orderId, 'cancelled', 'buyer_cancelled', {
-            buyerId: ctx.session.user.id,
-          }, tx);
+          await transitionOrder(
+            input.orderId,
+            "cancelled",
+            "buyer_cancelled",
+            {
+              buyerId: ctx.session.user.id,
+            },
+            tx
+          );
 
           // Refund
           const payment = await tx.query.payments.findFirst({
@@ -272,7 +314,7 @@ so that orders are processed timely, buyers and sellers are held accountable, an
             await refundInvoice(payment.monobankInvoiceId);
             await tx.insert(paymentEvents).values({
               paymentId: payment.id,
-              type: 'refund_buyer_cancel',
+              type: "refund_buyer_cancel",
               data: { buyerId: ctx.session.user.id },
             });
           }
@@ -289,12 +331,13 @@ so that orders are processed timely, buyers and sellers are held accountable, an
           await ordersQueue.remove(`confirm-sla-${input.orderId}`);
         });
 
-        eventBus.emit('order.cancelled', {
+        eventBus.emit("order.cancelled", {
           orderId: input.orderId,
-          reason: 'buyer_cancel',
+          reason: "buyer_cancel",
         });
-      })
+      });
     ```
+
   - [ ] In buyer order detail: show "Скасувати замовлення" button only if:
     - `status === 'pending_confirmation'`
     - `createdAt` < 1 hour ago
@@ -303,64 +346,72 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 
 - [ ] **Task 6: BullMQ Queue Setup & Workers** (AC: #7)
   - [ ] Update `src/server/jobs/queues.ts`:
+
     ```typescript
-    import { Queue } from 'bullmq';
-    import { redis } from '~/server/lib/redis';
+    import { Queue } from "bullmq";
+    import { redis } from "~/server/lib/redis";
 
-    export const ordersQueue = new Queue('orders', {
+    export const ordersQueue = new Queue("orders", {
       connection: redis,
       defaultJobOptions: {
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 50 },
         attempts: 3,
-        backoff: { type: 'exponential', delay: 5000 },
+        backoff: { type: "exponential", delay: 5000 },
       },
     });
 
-    export const deliveryQueue = new Queue('delivery', {
+    export const deliveryQueue = new Queue("delivery", {
       connection: redis,
       defaultJobOptions: {
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 50 },
         attempts: 3,
-        backoff: { type: 'exponential', delay: 5000 },
+        backoff: { type: "exponential", delay: 5000 },
       },
     });
 
-    export const inventoryQueue = new Queue('inventory', {
+    export const inventoryQueue = new Queue("inventory", {
       connection: redis,
       defaultJobOptions: {
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 50 },
         attempts: 3,
-        backoff: { type: 'exponential', delay: 5000 },
+        backoff: { type: "exponential", delay: 5000 },
       },
     });
     ```
+
   - [ ] Create `src/server/jobs/orders.worker.ts`:
-    ```typescript
-    import { Worker } from 'bullmq';
-    import { redis } from '~/server/lib/redis';
 
-    export const ordersWorker = new Worker('orders', async (job) => {
-      switch (job.name) {
-        case 'check-confirm-sla':
-          await handleConfirmSLA(job.data);
-          break;
-        case 'check-ship-sla':
-          await handleShipSLA(job.data);
-          break;
-        case 'auto-confirm-delivery':
-          await handleAutoConfirmDelivery(job.data);
-          break;
-        default:
-          console.warn(`Unknown job: ${job.name}`);
+    ```typescript
+    import { Worker } from "bullmq";
+    import { redis } from "~/server/lib/redis";
+
+    export const ordersWorker = new Worker(
+      "orders",
+      async (job) => {
+        switch (job.name) {
+          case "check-confirm-sla":
+            await handleConfirmSLA(job.data);
+            break;
+          case "check-ship-sla":
+            await handleShipSLA(job.data);
+            break;
+          case "auto-confirm-delivery":
+            await handleAutoConfirmDelivery(job.data);
+            break;
+          default:
+            console.warn(`Unknown job: ${job.name}`);
+        }
+      },
+      {
+        connection: redis,
+        concurrency: 5,
       }
-    }, {
-      connection: redis,
-      concurrency: 5,
-    });
+    );
     ```
+
   - [ ] Create `src/server/jobs/delivery.worker.ts` (extend from Story 5.1):
     - Handle `poll-np-tracking` (repeatable, every 2h)
     - On НП status `delivered`: transition order, schedule auto-confirm
@@ -369,6 +420,7 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 
 - [ ] **Task 7: Buyer Confirm Receipt** (AC: #3)
   - [ ] Add `order.confirmReceipt` tRPC mutation:
+
     ```typescript
     confirmReceipt: protectedProcedure
       .input(z.object({ orderId: z.string().uuid() }))
@@ -377,29 +429,38 @@ so that orders are processed timely, buyers and sellers are held accountable, an
           const [order] = await tx
             .select()
             .from(orders)
-            .where(and(
-              eq(orders.id, input.orderId),
-              eq(orders.buyerId, ctx.session.user.id),
-              eq(orders.status, 'delivered'),
-            ))
-            .for('update');
+            .where(
+              and(
+                eq(orders.id, input.orderId),
+                eq(orders.buyerId, ctx.session.user.id),
+                eq(orders.status, "delivered")
+              )
+            )
+            .for("update");
 
-          if (!order) throw new TRPCError({ code: 'NOT_FOUND' });
+          if (!order) throw new TRPCError({ code: "NOT_FOUND" });
 
-          await transitionOrder(input.orderId, 'completed', 'buyer_confirmed', {
-            buyerId: ctx.session.user.id,
-          }, tx);
+          await transitionOrder(
+            input.orderId,
+            "completed",
+            "buyer_confirmed",
+            {
+              buyerId: ctx.session.user.id,
+            },
+            tx
+          );
         });
 
         // Cancel auto-confirm job
         await ordersQueue.remove(`auto-confirm-${input.orderId}`);
 
-        eventBus.emit('order.completed', {
+        eventBus.emit("order.completed", {
           orderId: input.orderId,
           auto: false,
         });
-      })
+      });
     ```
+
   - [ ] In buyer order detail: show "Підтвердити отримання" button when `status === 'delivered'`
   - [ ] Button variant: primary (green)
   - [ ] After confirm: status badge updates to "Отримано" (muted)
@@ -416,12 +477,17 @@ so that orders are processed timely, buyers and sellers are held accountable, an
     pnpm add @bull-board/api @bull-board/nextjs
     ```
   - [ ] Create `src/app/(admin)/queues/page.tsx`:
+
     ```typescript
     // Or use Next.js API route approach
-    import { createBullBoard } from '@bull-board/api';
-    import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
-    import { NextAdapter } from '@bull-board/nextjs';
-    import { ordersQueue, deliveryQueue, inventoryQueue } from '~/server/jobs/queues';
+    import { createBullBoard } from "@bull-board/api";
+    import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
+    import { NextAdapter } from "@bull-board/nextjs";
+    import {
+      ordersQueue,
+      deliveryQueue,
+      inventoryQueue,
+    } from "~/server/jobs/queues";
 
     const { serverAdapter } = createBullBoard({
       queues: [
@@ -429,9 +495,10 @@ so that orders are processed timely, buyers and sellers are held accountable, an
         new BullMQAdapter(deliveryQueue),
         new BullMQAdapter(inventoryQueue),
       ],
-      serverAdapter: new NextAdapter('/admin/queues'),
+      serverAdapter: new NextAdapter("/admin/queues"),
     });
     ```
+
   - [ ] Protect with admin role middleware
   - [ ] Accessible at `/admin/queues`
 
@@ -439,35 +506,42 @@ so that orders are processed timely, buyers and sellers are held accountable, an
   - [ ] Extend event types in `src/server/events/types.ts`:
     ```typescript
     export interface OrderEvents {
-      'order.created': { orderId: string; buyerId: string; sellerId: string; amount: number };
-      'order.confirmed': { orderId: string; sellerId: string };
-      'order.shipped': { orderId: string; ttn: string };
-      'order.cancelled': { orderId: string; reason: string };
-      'order.completed': { orderId: string; auto: boolean };
-      'order.rejected': { orderId: string; sellerId: string };
-      'order.ship_sla_breached': { orderId: string; sellerId: string };
-      'order.seller_reminded': { orderId: string; buyerId: string };
+      "order.created": {
+        orderId: string;
+        buyerId: string;
+        sellerId: string;
+        amount: number;
+      };
+      "order.confirmed": { orderId: string; sellerId: string };
+      "order.shipped": { orderId: string; ttn: string };
+      "order.cancelled": { orderId: string; reason: string };
+      "order.completed": { orderId: string; auto: boolean };
+      "order.rejected": { orderId: string; sellerId: string };
+      "order.ship_sla_breached": { orderId: string; sellerId: string };
+      "order.seller_reminded": { orderId: string; buyerId: string };
     }
     ```
   - [ ] Register listeners for future notification stories (placeholder):
+
     ```typescript
     // src/server/events/listeners.ts
-    import { eventBus } from './bus';
+    import { eventBus } from "./bus";
 
     export function registerEventListeners() {
-      eventBus.on('order.created', async (data) => {
+      eventBus.on("order.created", async (data) => {
         // TODO: Send notification to seller (Story N.x)
-        console.log('[event] order.created', data.orderId);
+        console.log("[event] order.created", data.orderId);
       });
 
-      eventBus.on('order.cancelled', async (data) => {
+      eventBus.on("order.cancelled", async (data) => {
         // TODO: Send notification to buyer/seller
-        console.log('[event] order.cancelled', data.orderId);
+        console.log("[event] order.cancelled", data.orderId);
       });
 
       // ... other listeners
     }
     ```
+
   - [ ] Call `registerEventListeners()` on app startup
 
 - [ ] **Task 11: Refactor Existing Code to Use State Machine** (AC: #4, #6)
@@ -534,23 +608,23 @@ so that orders are processed timely, buyers and sellers are held accountable, an
 
 ### SLA Timing Summary
 
-| Trigger | From Status | Delay | Action |
-|---------|------------|-------|--------|
-| `check-confirm-sla` | `pending_confirmation` | 24h | Auto-cancel + refund + stock restore |
-| `check-ship-sla` | `confirmed` | 48h | Admin notify + buyer warning |
-| `auto-confirm-delivery` | `delivered` | 72h | Auto-complete order |
-| `release-stock-reservation` | `pending_payment` | 15min | Release reserved stock |
+| Trigger                     | From Status            | Delay | Action                               |
+| --------------------------- | ---------------------- | ----- | ------------------------------------ |
+| `check-confirm-sla`         | `pending_confirmation` | 24h   | Auto-cancel + refund + stock restore |
+| `check-ship-sla`            | `confirmed`            | 48h   | Admin notify + buyer warning         |
+| `auto-confirm-delivery`     | `delivered`            | 72h   | Auto-complete order                  |
+| `release-stock-reservation` | `pending_payment`      | 15min | Release reserved stock               |
 
 ### Job Cancellation Matrix
 
-| When | Cancel Job |
-|------|-----------|
-| Order confirmed | `confirm-sla-{orderId}` |
-| Order rejected | `confirm-sla-{orderId}` |
-| Buyer cancels | `confirm-sla-{orderId}` |
-| Order shipped | `ship-sla-{orderId}` |
-| Buyer confirms receipt | `auto-confirm-{orderId}` |
-| Payment succeeds | `stock-release-{orderId}` |
+| When                   | Cancel Job                |
+| ---------------------- | ------------------------- |
+| Order confirmed        | `confirm-sla-{orderId}`   |
+| Order rejected         | `confirm-sla-{orderId}`   |
+| Buyer cancels          | `confirm-sla-{orderId}`   |
+| Order shipped          | `ship-sla-{orderId}`      |
+| Buyer confirms receipt | `auto-confirm-{orderId}`  |
+| Payment succeeds       | `stock-release-{orderId}` |
 
 ### Worker Startup
 
@@ -558,21 +632,21 @@ Workers should be started as a separate process or in a custom server:
 
 ```typescript
 // scripts/workers.ts
-import { ordersWorker } from '~/server/jobs/orders.worker';
-import { deliveryWorker } from '~/server/jobs/delivery.worker';
-import { inventoryWorker } from '~/server/jobs/inventory.worker';
-import { registerEventListeners } from '~/server/events/listeners';
+import { ordersWorker } from "~/server/jobs/orders.worker";
+import { deliveryWorker } from "~/server/jobs/delivery.worker";
+import { inventoryWorker } from "~/server/jobs/inventory.worker";
+import { registerEventListeners } from "~/server/events/listeners";
 
 // Register event listeners
 registerEventListeners();
 
-console.log('Workers started:');
-console.log('  - orders worker');
-console.log('  - delivery worker');
-console.log('  - inventory worker');
+console.log("Workers started:");
+console.log("  - orders worker");
+console.log("  - delivery worker");
+console.log("  - inventory worker");
 
 // Graceful shutdown
-process.on('SIGTERM', async () => {
+process.on("SIGTERM", async () => {
   await ordersWorker.close();
   await deliveryWorker.close();
   await inventoryWorker.close();
@@ -626,10 +700,13 @@ scripts/workers.ts                         — worker startup script
 ## Dev Agent Record
 
 ### Implementation Notes
+
 <!-- Agent fills during implementation -->
 
 ### Deviations from Plan
+
 <!-- Document any changes from the original story -->
 
 ### Open Issues / Follow-ups
+
 <!-- Track items discovered during implementation -->
