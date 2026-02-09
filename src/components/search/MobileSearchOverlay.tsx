@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Search, ArrowLeft, Clock, X } from "lucide-react";
 import {
   Sheet,
@@ -37,6 +38,7 @@ export function MobileSearchOverlay({
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const debouncedQuery = useDebounce(query, 300);
   const router = useRouter();
+  const { data: session } = useSession();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading } = api.catalog.search.useQuery(
@@ -224,6 +226,8 @@ export function MobileSearchOverlay({
               onShowAll={handleShowAll}
               suggestions={suggestions}
               inline
+              userRole={(session?.user?.role as "buyer" | "seller" | "admin") ?? null}
+              isAuthenticated={!!session?.user}
             />
           )}
         </div>

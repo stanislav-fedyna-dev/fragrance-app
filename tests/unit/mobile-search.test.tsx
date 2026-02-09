@@ -12,6 +12,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
+// Mock next-auth/react (Story 2.5 — useSession for role-based links)
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+}));
+
 // Mock tRPC
 const mockUseQuery = vi.fn();
 vi.mock("~/trpc/react", () => ({

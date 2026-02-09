@@ -428,15 +428,16 @@ export const catalogRouter = createTRPCRouter({
     return result;
   }),
 
-  /** Submit fragrance request (seller). AC #7 / FR14 */
+  /** Submit fragrance request (seller). Story 2.5, AC #7 */
   submitRequest: sellerProcedure
     .input(
       z.object({
-        fragranceName: z.string().min(1, "Назва обов'язкова"),
-        brand: z.string().min(1, "Бренд обов'язковий"),
+        fragranceName: z.string().min(2, "Мінімум 2 символи").max(200),
+        brand: z.string().min(1, "Вкажіть бренд").max(100),
         concentration: z
           .enum(["edt", "edp", "parfum", "cologne", "eau_fraiche"])
           .optional(),
+        notes: z.string().max(500).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -446,11 +447,133 @@ export const catalogRouter = createTRPCRouter({
           fragranceName: input.fragranceName,
           brand: input.brand,
           concentration: input.concentration ?? null,
+          notes: input.notes ?? null,
           requesterSellerId: ctx.session.user.id,
         })
         .returning();
 
       return request;
+    }),
+
+  /** List pending fragrance requests (admin). Story 2.5, AC #9 */
+  listRequests: adminProcedure.query(async ({ ctx }) => {
+    return ctx.db.query.fragranceRequests.findMany({
+      orderBy: (fr, { desc }) => [desc(fr.createdAt)],
+      with: { requester: true },
+    });
+  }),
+
+  /** Approve fragrance request (admin). Story 2.5, AC #9 */
+  approveRequest: adminProcedure
+    .input(
+      z.object({
+        requestId: z.string().min(1),
+        adminNotes: z.string().max(500).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const request = await ctx.db.query.fragranceRequests.findFirst({
+        where: eq(fragranceRequests.id, input.requestId),
+      });
+
+      if (!request) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Запит не знайдено" });
+      }
+
+      if (request.status !== "pending") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Цей запит вже оброблено",
+        });
+      }
+
+      // Create master fragrance entry from request
+      const slug = generateFragranceSlug(
+        request.brand,
+        request.fragranceName,
+        request.concentration ?? "edp",
+      );
+
+      return await ctx.db.transaction(async (tx) => {
+        // Check slug collision — append suffix if needed (max 50 attempts)
+        let finalSlug = slug;
+        let suffix = 2;
+        const MAX_SLUG_ATTEMPTS = 50;
+        while (true) {
+          const existing = await tx
+            .select({ id: masterFragrances.id })
+            .from(masterFragrances)
+            .where(eq(masterFragrances.slug, finalSlug))
+            .limit(1);
+          if (existing.length === 0) break;
+          if (suffix > MAX_SLUG_ATTEMPTS) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: `Не вдалося згенерувати унікальний slug після ${MAX_SLUG_ATTEMPTS} спроб`,
+            });
+          }
+          finalSlug = `${slug}-${suffix}`;
+          suffix++;
+        }
+
+        // Create fragrance
+        const [fragrance] = await tx
+          .insert(masterFragrances)
+          .values({
+            name: request.fragranceName,
+            brand: request.brand,
+            slug: finalSlug,
+            concentration: request.concentration ?? "edp",
+            gender: "unisex", // Default — admin can edit later
+          })
+          .returning();
+
+        // Update request status
+        await tx
+          .update(fragranceRequests)
+          .set({
+            status: "approved",
+            adminNotes: input.adminNotes ?? null,
+          })
+          .where(eq(fragranceRequests.id, input.requestId));
+
+        return { fragrance, requestId: input.requestId };
+      });
+    }),
+
+  /** Reject fragrance request (admin). Story 2.5, AC #9 */
+  rejectRequest: adminProcedure
+    .input(
+      z.object({
+        requestId: z.string().min(1),
+        reason: z.string().min(1, "Вкажіть причину відхилення").max(500),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const request = await ctx.db.query.fragranceRequests.findFirst({
+        where: eq(fragranceRequests.id, input.requestId),
+      });
+
+      if (!request) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Запит не знайдено" });
+      }
+
+      if (request.status !== "pending") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Цей запит вже оброблено",
+        });
+      }
+
+      await ctx.db
+        .update(fragranceRequests)
+        .set({
+          status: "rejected",
+          adminNotes: input.reason,
+        })
+        .where(eq(fragranceRequests.id, input.requestId));
+
+      return { success: true, requestId: input.requestId };
     }),
 });
 

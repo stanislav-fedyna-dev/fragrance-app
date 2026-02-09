@@ -85,7 +85,7 @@ export const fragranceNotes = createTable(
   (t) => [index("fragrance_note_fragrance_id_idx").on(t.fragranceId)],
 );
 
-// ─── Fragrance Requests (AC #7) ─────────────────────────
+// ─── Fragrance Requests (AC #7, Story 2.5 AC #8) ────────
 export const fragranceRequests = createTable(
   "fragrance_request",
   (d) => ({
@@ -97,16 +97,22 @@ export const fragranceRequests = createTable(
     fragranceName: d.text("fragrance_name").notNull(),
     brand: d.text("brand").notNull(),
     concentration: concentrationEnum("concentration"),
+    notes: d.text("notes"),
     requesterSellerId: d
       .varchar("requester_seller_id", { length: 255 })
       .notNull()
       .references(() => users.id),
     status: requestStatusEnum("status").notNull().default("pending"),
-    adminNote: d.text("admin_note"),
+    adminNotes: d.text("admin_notes"),
     createdAt: d
       .timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    updatedAt: d
+      .timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
   }),
   (t) => [index("fragrance_request_seller_id_idx").on(t.requesterSellerId)],
 );

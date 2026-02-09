@@ -8,6 +8,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 // useEffect used for click-outside handler
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Search, X } from "lucide-react";
 import { api } from "~/trpc/react";
 import { useDebounce } from "~/hooks/useDebounce";
@@ -20,6 +21,7 @@ export function SearchBar() {
   const [activeIndex, setActiveIndex] = useState(-1);
   const debouncedQuery = useDebounce(query, 300);
   const router = useRouter();
+  const { data: session } = useSession();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -167,6 +169,8 @@ export function SearchBar() {
           onSelect={navigateTo}
           onShowAll={handleShowAll}
           suggestions={suggestions}
+          userRole={(session?.user?.role as "buyer" | "seller" | "admin") ?? null}
+          isAuthenticated={!!session?.user}
         />
       )}
     </div>

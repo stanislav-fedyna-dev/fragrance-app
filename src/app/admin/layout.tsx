@@ -30,6 +30,12 @@ export default async function AdminLayout({
           >
             Каталог
           </Link>
+          <Link
+            href="/admin/catalog/requests"
+            className="text-sm text-gray-600 hover:text-gray-900"
+          >
+            Запити
+          </Link>
         </div>
       </nav>
       <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>

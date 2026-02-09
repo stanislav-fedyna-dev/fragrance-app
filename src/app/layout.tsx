@@ -6,10 +6,27 @@ import { SessionProvider } from "next-auth/react";
 
 import { TRPCReactProvider } from "~/trpc/react";
 
+/**
+ * Root layout metadata — Story 2.5, AC #1, #2.
+ * Sets default title template, description, OG defaults, and metadataBase.
+ */
 export const metadata: Metadata = {
-  title: "Fragrance App",
-  description: "Маркетплейс парфумерії — купуйте та продавайте парфуми в Україні",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ?? "https://parfum-market.ua",
+  ),
+  title: {
+    default: "Парфум Маркет — Маркетплейс парфумерії в Україні",
+    template: "%s | Парфум Маркет",
+  },
+  description:
+    "Купуйте оригінальні парфуми, відливанти та мініатюри від перевірених продавців в Україні",
   icons: [{ rel: "icon", url: "/favicon.ico" }],
+  openGraph: {
+    type: "website",
+    locale: "uk_UA",
+    siteName: "Парфум Маркет",
+    images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
+  },
 };
 
 const playfair = Playfair_Display({

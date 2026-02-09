@@ -11,6 +11,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
+// Mock next-auth/react (Story 2.5 — useSession for role-based links)
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+}));
+
 vi.mock("~/trpc/react", () => ({
   api: {
     catalog: {

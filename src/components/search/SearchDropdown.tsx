@@ -9,6 +9,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Search, AlertCircle } from "lucide-react";
 import { Skeleton } from "~/components/ui/skeleton";
+import { SearchRequestLink } from "~/components/search/SearchRequestLink";
 import type { ProductSearchResult, BrandSearchResult } from "~/types/search";
 
 /** Proper Ukrainian pluralization for парфум/парфуми/парфумів. */
@@ -44,6 +45,10 @@ interface SearchDropdownProps {
   suggestions?: string[];
   /** When true, renders inline without absolute positioning (for mobile overlay). */
   inline?: boolean;
+  /** User role for request link (Story 2.5, AC #7). */
+  userRole?: "buyer" | "seller" | "admin" | null;
+  /** Whether user is authenticated (Story 2.5, AC #7). */
+  isAuthenticated?: boolean;
 }
 
 export function SearchDropdown({
@@ -57,6 +62,8 @@ export function SearchDropdown({
   onShowAll,
   suggestions = [],
   inline = false,
+  userRole = null,
+  isAuthenticated = false,
 }: SearchDropdownProps) {
   const positionClass = inline
     ? "w-full"
@@ -124,12 +131,10 @@ export function SearchDropdown({
               </ul>
             </div>
           )}
-          <Link
-            href="/catalog/request"
-            className="text-sm font-medium text-sage hover:underline"
-          >
-            Не знайшли? Запропонувати додати
-          </Link>
+          <SearchRequestLink
+            userRole={userRole}
+            isAuthenticated={isAuthenticated}
+          />
         </div>
       </div>
     );

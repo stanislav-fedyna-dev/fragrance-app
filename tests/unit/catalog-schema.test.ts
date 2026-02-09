@@ -92,17 +92,19 @@ describe("Catalog Schema (Story 2.1, AC #1)", () => {
     expect(getTableName(fragranceRequests)).toBe("fragrance_fragrance_request");
   });
 
-  it("fragranceRequests has required columns", () => {
+  it("fragranceRequests has required columns (Story 2.5, AC #8)", () => {
     const cols = Object.keys(fragranceRequests);
     const required = [
       "id",
       "fragranceName",
       "brand",
       "concentration",
+      "notes",
       "requesterSellerId",
       "status",
-      "adminNote",
+      "adminNotes",
       "createdAt",
+      "updatedAt",
     ];
     for (const col of required) {
       expect(cols).toContain(col);
