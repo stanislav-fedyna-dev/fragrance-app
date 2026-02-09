@@ -54,7 +54,7 @@ development_status:
   2-1-master-catalog-data-model-ta-seed: done
   2-2-catalog-browse-page-z-ssr-ta-grid-list-toggle: done
   2-3-search-z-autocomplete: done
-  2-4-filters-ta-sorting: ready-for-dev
+  2-4-filters-ta-sorting: done
   2-5-seo-ta-new-fragrance-request: ready-for-dev
   epic-2-retrospective: optional
 

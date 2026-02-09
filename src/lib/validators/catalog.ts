@@ -59,6 +59,9 @@ export const searchQuerySchema = z.object({
   query: z.string().min(2).max(100),
 });
 
+/** Filtered catalog query input. Story 2.4, AC #3–#8, #10. */
+export { catalogFiltersSchema } from "~/lib/catalogParams";
+
 export type SearchQueryInput = z.infer<typeof searchQuerySchema>;
 export type CreateFragranceInput = z.infer<typeof createFragranceSchema>;
 export type UpdateFragranceInput = z.infer<typeof updateFragranceSchema>;

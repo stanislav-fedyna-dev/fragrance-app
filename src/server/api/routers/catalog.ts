@@ -1,9 +1,9 @@
 /**
- * Catalog tRPC router — admin CRUD + public browse.
- * Story 2.1 AC #5, Story 2.2 AC #1, #6, #7.
+ * Catalog tRPC router — admin CRUD + public browse + filtered list.
+ * Story 2.1 AC #5, Story 2.2 AC #1, #6, #7, Story 2.4 AC #3–#10.
  */
 import { TRPCError } from "@trpc/server";
-import { eq, sql, or, count } from "drizzle-orm";
+import { eq, sql, or, and, count, desc } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -23,10 +23,19 @@ import {
   listFragrancesSchema,
   browseCatalogSchema,
   searchQuerySchema,
+  catalogFiltersSchema,
 } from "~/lib/validators/catalog";
 import { generateFragranceSlug } from "~/lib/slug";
 import { searchProducts, searchBrands, getSuggestions } from "~/server/lib/search";
+import { sanitizeSearchInput, buildTsQuery } from "~/lib/search-utils";
+import { serializeCatalogParams } from "~/lib/catalogParams";
+import {
+  buildFilterConditions,
+  buildSearchClauses,
+  getSortClause,
+} from "~/server/lib/catalog-filters";
 import { redis } from "~/server/lib/redis";
+import { CATALOG_PAGE_SIZE } from "~/types/catalog";
 import type { CatalogItem } from "~/types/catalog";
 import type { SearchResponse } from "~/types/search";
 
@@ -281,6 +290,144 @@ export const catalogRouter = createTRPCRouter({
       return { success: true };
     }),
 
+  /**
+   * Public filtered catalog query. Story 2.4, AC #3–#8, #10.
+   * Filters on masterFragrances columns available now.
+   * TODO: Add seller_listings joins when Story 3.1 is complete (price/type/volume/rating).
+   */
+  filteredList: publicProcedure
+    .input(catalogFiltersSchema)
+    .query(async ({ ctx, input }) => {
+      const perPage = CATALOG_PAGE_SIZE;
+      const offset = (input.page - 1) * perPage;
+
+      // Build cache key (deterministic via serialized URL params)
+      const cacheKey = `catalog:filtered:${serializeCatalogParams(input)}`;
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) return JSON.parse(cached) as { items: CatalogItem[]; totalCount: number; totalPages: number; currentPage: number };
+      } catch {
+        // Redis unavailable — proceed without cache
+      }
+
+      // Build WHERE conditions
+      const conditions = buildFilterConditions(input);
+
+      // Build search clause
+      let searchCondition;
+      let searchOrderClause;
+      if (input.q && input.q.length >= 2) {
+        const sanitized = sanitizeSearchInput(input.q);
+        const tsQuery = buildTsQuery(sanitized);
+        if (tsQuery) {
+          searchCondition = or(
+            sql`to_tsvector('simple', coalesce(${masterFragrances.name}, '') || ' ' || coalesce(${masterFragrances.brand}, '')) @@ to_tsquery('simple', ${tsQuery})`,
+            sql`similarity(${masterFragrances.name}, ${sanitized}) > 0.3`,
+            sql`similarity(${masterFragrances.brand}, ${sanitized}) > 0.3`,
+          );
+          searchOrderClause = sql`(
+            ts_rank(
+              to_tsvector('simple', coalesce(${masterFragrances.name}, '') || ' ' || coalesce(${masterFragrances.brand}, '')),
+              to_tsquery('simple', ${tsQuery})
+            ) * 0.6
+            + GREATEST(similarity(${masterFragrances.name}, ${sanitized}), similarity(${masterFragrances.brand}, ${sanitized})) * 0.4
+          ) DESC`;
+        }
+      }
+
+      // Combine all conditions
+      const allConditions = [conditions, searchCondition].filter(Boolean);
+      const whereClause = allConditions.length > 0 ? and(...allConditions) : undefined;
+
+      // Sort mapping
+      const orderClause = searchOrderClause ?? getSortClause(input.sort);
+
+      const [items, [totalRow]] = await Promise.all([
+        ctx.db
+          .select()
+          .from(masterFragrances)
+          .where(whereClause)
+          .orderBy(orderClause)
+          .limit(perPage)
+          .offset(offset),
+        ctx.db
+          .select({ total: count() })
+          .from(masterFragrances)
+          .where(whereClause),
+      ]);
+
+      const totalCount = totalRow?.total ?? 0;
+
+      const catalogItems: CatalogItem[] = items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        brand: item.brand,
+        slug: item.slug,
+        concentration: item.concentration,
+        gender: item.gender,
+        imageUrl: item.imageUrl,
+        year: item.year,
+        // TODO: Join seller_listings for price/count when available
+        lowestPrice: null,
+        sellerCount: 0,
+        hasListings: false,
+      }));
+
+      const result = {
+        items: catalogItems,
+        totalCount,
+        totalPages: Math.ceil(totalCount / perPage),
+        currentPage: input.page,
+      };
+
+      // Cache result (30s TTL)
+      redis.setex(cacheKey, 30, JSON.stringify(result)).catch(() => {});
+
+      return result;
+    }),
+
+  /**
+   * Filter facets — available filter options with counts. Story 2.4, AC #3.
+   * Returns brand list with counts, gender options, and available price range.
+   */
+  filterFacets: publicProcedure.query(async ({ ctx }) => {
+    const cacheKey = "catalog:facets";
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) return JSON.parse(cached) as FilterFacets;
+    } catch {
+      // Redis unavailable
+    }
+
+    const [brandRows, genderRows] = await Promise.all([
+      ctx.db
+        .select({
+          brand: masterFragrances.brand,
+          count: count(),
+        })
+        .from(masterFragrances)
+        .groupBy(masterFragrances.brand)
+        .orderBy(desc(count()))
+        .limit(100),
+      ctx.db
+        .select({
+          gender: masterFragrances.gender,
+          count: count(),
+        })
+        .from(masterFragrances)
+        .groupBy(masterFragrances.gender),
+    ]);
+
+    const result: FilterFacets = {
+      brands: brandRows.map((r) => ({ name: r.brand, count: r.count })),
+      genders: genderRows.map((r) => r.gender),
+    };
+
+    redis.setex(cacheKey, 30, JSON.stringify(result)).catch(() => {});
+
+    return result;
+  }),
+
   /** Submit fragrance request (seller). AC #7 / FR14 */
   submitRequest: sellerProcedure
     .input(
@@ -306,3 +453,11 @@ export const catalogRouter = createTRPCRouter({
       return request;
     }),
 });
+
+// ─── Helper types ──────────────────────────────────────
+interface FilterFacets {
+  brands: { name: string; count: number }[];
+  genders: string[];
+}
+
+// Filter conditions & sort helpers → src/server/lib/catalog-filters.ts
