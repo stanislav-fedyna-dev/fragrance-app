@@ -1,0 +1,53 @@
+/**
+ * Zod schemas for catalog CRUD.
+ * Story 2.1, AC #5.
+ */
+import { z } from "zod";
+
+export const createFragranceSchema = z.object({
+  name: z.string().min(1, "Назва обов'язкова"),
+  brand: z.string().min(1, "Бренд обов'язковий"),
+  concentration: z.enum(["edt", "edp", "parfum", "cologne", "eau_fraiche"]),
+  gender: z.enum(["masculine", "feminine", "unisex"]),
+  year: z.number().int().min(1900).max(new Date().getFullYear() + 2).optional(),
+  perfumer: z.string().optional(),
+  description: z.string().optional(),
+  imageUrl: z.string().url().optional().or(z.literal("")),
+  notes: z.array(
+    z.object({
+      type: z.enum(["top", "heart", "base"]),
+      name: z.string().min(1, "Назва ноти обов'язкова"),
+    }),
+  ),
+});
+
+export const updateFragranceSchema = z.object({
+  id: z.string().min(1),
+  // name, brand, slug are IMMUTABLE after creation — not included
+  concentration: z
+    .enum(["edt", "edp", "parfum", "cologne", "eau_fraiche"])
+    .optional(),
+  gender: z.enum(["masculine", "feminine", "unisex"]).optional(),
+  year: z.number().int().min(1900).max(new Date().getFullYear() + 2).optional().nullable(),
+  perfumer: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  imageUrl: z.string().url().optional().nullable().or(z.literal("")),
+  notes: z
+    .array(
+      z.object({
+        type: z.enum(["top", "heart", "base"]),
+        name: z.string().min(1),
+      }),
+    )
+    .optional(),
+});
+
+export const listFragrancesSchema = z.object({
+  page: z.number().int().min(1).default(1),
+  perPage: z.number().int().min(1).max(100).default(25),
+  search: z.string().optional(),
+});
+
+export type CreateFragranceInput = z.infer<typeof createFragranceSchema>;
+export type UpdateFragranceInput = z.infer<typeof updateFragranceSchema>;
+export type ListFragrancesInput = z.infer<typeof listFragrancesSchema>;
