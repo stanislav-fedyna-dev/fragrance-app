@@ -3,6 +3,7 @@ import {
   formatPrice,
   formatPricePerMl,
   kopiykasToCurrency,
+  hryvniasToKopiykas,
 } from "~/lib/format-price";
 
 describe("formatPrice (Story 2.1, AC #6)", () => {
@@ -60,5 +61,27 @@ describe("kopiykasToCurrency (Story 2.1, AC #6)", () => {
 
   it("150 → 1.5", () => {
     expect(kopiykasToCurrency(150)).toBe(1.5);
+  });
+});
+
+describe("hryvniasToKopiykas (Story 3.1, AC #8)", () => {
+  it("3500 → 350000", () => {
+    expect(hryvniasToKopiykas(3500)).toBe(350000);
+  });
+
+  it("0 → 0", () => {
+    expect(hryvniasToKopiykas(0)).toBe(0);
+  });
+
+  it("1 → 100", () => {
+    expect(hryvniasToKopiykas(1)).toBe(100);
+  });
+
+  it("handles fractional (2.5 → 250)", () => {
+    expect(hryvniasToKopiykas(2.5)).toBe(250);
+  });
+
+  it("rounds to avoid floating point issues (19.99 → 1999)", () => {
+    expect(hryvniasToKopiykas(19.99)).toBe(1999);
   });
 });

@@ -1,90 +1,120 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { auth } from "~/server/auth";
-import { env } from "~/env";
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-];
-
 /**
- * Lazily initialised S3 client — only created when R2 env vars are present.
- * Avoids crash at module load time when R2 is not configured.
+ * Upload API Route — POST /api/upload
+ * Story 3.2 — AC #4, #6, #10
+ *
+ * Accepts multipart form data with file + listingId.
+ * Validates auth, file size/type, listing ownership, image count.
+ * Processes image via sharp, uploads to R2, saves to DB.
  */
-function getS3Client() {
-  if (!env.R2_ENDPOINT || !env.R2_ACCESS_KEY || !env.R2_SECRET_KEY) {
-    return null;
-  }
-  return new S3Client({
-    region: "auto",
-    endpoint: env.R2_ENDPOINT,
-    credentials: {
-      accessKeyId: env.R2_ACCESS_KEY,
-      secretAccessKey: env.R2_SECRET_KEY,
-    },
-  });
-}
+import { NextRequest, NextResponse } from "next/server";
+import { eq, and, count } from "drizzle-orm";
 
-export async function POST(request: Request) {
+import { auth } from "~/server/auth";
+import { db } from "~/server/db";
+import { listingImages, sellerListings } from "~/server/db/schema/listings";
+import { processListingImage } from "~/server/lib/imageProcessing";
+import { uploadToR2, generateImageKey } from "~/server/lib/r2";
+import {
+  validateFileSize,
+  validateFileType,
+  validateImageCount,
+} from "~/lib/upload-constants";
+
+export async function POST(request: NextRequest) {
+  // Auth check
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Validate R2 configuration
-  const s3 = getS3Client();
-  if (!s3 || !env.R2_BUCKET_NAME || !env.R2_PUBLIC_URL) {
-    return Response.json(
-      { error: "Файлове сховище не налаштовано. Зверніться до адміністратора." },
-      { status: 503 },
+  if (!session?.user || session.user.role !== "seller") {
+    return NextResponse.json(
+      { error: "Необхідна авторизація продавця" },
+      { status: 401 },
     );
   }
 
   const formData = await request.formData();
   const file = formData.get("file") as File | null;
-  if (!file) {
-    return Response.json({ error: "No file provided" }, { status: 400 });
-  }
+  const listingId = formData.get("listingId") as string | null;
 
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return Response.json(
-      { error: "Підтримуються JPG, PNG, WebP, PDF" },
+  if (!file || !listingId) {
+    return NextResponse.json(
+      { error: "Файл та ID оголошення обов'язкові" },
       { status: 400 },
     );
   }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
+  // Validate file size (AC #10)
+  const sizeError = validateFileSize(file.size);
+  if (sizeError) {
+    return NextResponse.json({ error: sizeError }, { status: 413 });
+  }
 
-  if (buffer.length > MAX_FILE_SIZE) {
-    return Response.json(
-      { error: "Максимальний розмір 10МБ" },
-      { status: 400 },
+  // Validate file type (AC #10)
+  const typeError = validateFileType(file.type);
+  if (typeError) {
+    return NextResponse.json({ error: typeError }, { status: 415 });
+  }
+
+  // Verify listing ownership
+  const listing = await db.query.sellerListings.findFirst({
+    where: and(
+      eq(sellerListings.id, listingId),
+      eq(sellerListings.sellerId, session.user.id),
+    ),
+  });
+  if (!listing) {
+    return NextResponse.json(
+      { error: "Немає доступу до цього оголошення" },
+      { status: 403 },
     );
   }
 
-  const key = `seller-docs/${session.user.id}/${Date.now()}-${file.name}`;
+  // Validate image count (AC #10)
+  const [{ value: imageCount }] = await db
+    .select({ value: count() })
+    .from(listingImages)
+    .where(eq(listingImages.listingId, listingId));
 
+  const countError = validateImageCount(imageCount);
+  if (countError) {
+    return NextResponse.json({ error: countError }, { status: 422 });
+  }
+
+  // Process image (AC #6)
+  let processed: Buffer;
+  let blurPlaceholder: string;
   try {
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: env.R2_BUCKET_NAME,
-        Key: key,
-        Body: buffer,
-        ContentType: file.type,
-      }),
-    );
-  } catch (err) {
-    console.error("[R2 Upload Error]", err);
-    return Response.json(
-      { error: "Помилка завантаження файлу. Спробуйте ще раз." },
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const result = await processListingImage(buffer);
+    processed = result.processed;
+    blurPlaceholder = result.blurPlaceholder;
+  } catch {
+    return NextResponse.json(
+      { error: "Не вдалось обробити зображення" },
       { status: 500 },
     );
   }
 
-  // Use public CDN URL (not the S3 API endpoint)
-  const url = `${env.R2_PUBLIC_URL}/${key}`;
-  return Response.json({ url, key });
+  // Upload to R2 (AC #5)
+  let url: string;
+  try {
+    const key = generateImageKey(listingId);
+    url = await uploadToR2(key, processed, "image/webp");
+  } catch {
+    return NextResponse.json(
+      { error: "Не вдалось завантажити зображення" },
+      { status: 500 },
+    );
+  }
+
+  // Save to DB
+  const [image] = await db
+    .insert(listingImages)
+    .values({
+      listingId,
+      url,
+      position: imageCount, // next available position
+      blurPlaceholder,
+    })
+    .returning();
+
+  return NextResponse.json(image);
 }

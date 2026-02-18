@@ -24,3 +24,8 @@ export function formatPricePerMl(
 export function kopiykasToCurrency(kopiykas: number): number {
   return kopiykas / 100;
 }
+
+/** Convert hryvnias to kopiykas: 3500 → 350000 (Story 3.1, AC #8) */
+export function hryvniasToKopiykas(hryvnias: number): number {
+  return Math.round(hryvnias * 100);
+}

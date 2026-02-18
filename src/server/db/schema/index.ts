@@ -9,3 +9,9 @@ export * from "../schema";
  * Story 2.1
  */
 export * from "./catalog";
+
+/**
+ * Listings domain: seller_listings, listing_images.
+ * Story 3.1
+ */
+export * from "./listings";
